@@ -23,10 +23,29 @@
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
                         </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-                        </li>
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            @if (User.IsInRole(TixKo.Data.RoleSeeder.StudentRole))
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link text-dark" asp-controller="Student" asp-action="BrowseEvents">Browse Events</a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link text-dark" asp-controller="Student" asp-action="MyTickets">My Tickets</a>
+                                </li>
+                            }
+                            else if (User.IsInRole(TixKo.Data.RoleSeeder.OrganizerRole))
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link text-dark" asp-controller="Organizer" asp-action="Dashboard">Organizer Dashboard</a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link text-dark" asp-controller="Organizer" asp-action="CreateEvent">Create Event</a>
+                                </li>
+                            }
+                        }
                     </ul>
+                    <partial name="_LoginPartial" />
                 </div>
             </div>
         </nav>

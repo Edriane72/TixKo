@@ -1,0 +1,35 @@
+@using Microsoft.AspNetCore.Identity
+@using TixKo.Data
+@using TixKo.Models
+@inject SignInManager<ApplicationUser> SignInManager
+@inject UserManager<ApplicationUser> UserManager
+
+<ul class="navbar-nav ms-auto align-items-sm-center">
+    @if (SignInManager.IsSignedIn(User))
+    {
+        var currentUser = await UserManager.GetUserAsync(User);
+        var displayName = currentUser?.FullName ?? User.Identity?.Name ?? "Account";
+        var roleLabel = User.IsInRole(RoleSeeder.OrganizerRole) ? RoleSeeder.OrganizerRole : RoleSeeder.StudentRole;
+
+        <li class="nav-item me-2">
+            <span class="navbar-text text-dark small">
+                Hello, <strong>@displayName</strong>
+                <span class="badge bg-secondary ms-1">@roleLabel</span>
+            </span>
+        </li>
+        <li class="nav-item">
+            <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                <button type="submit" class="btn btn-outline-danger btn-sm">Logout</button>
+            </form>
+        </li>
+    }
+    else
+    {
+        <li class="nav-item">
+            <a class="nav-link text-dark" asp-controller="Account" asp-action="Login">Login</a>
+        </li>
+        <li class="nav-item">
+            <a class="btn btn-primary btn-sm ms-sm-2" asp-controller="Account" asp-action="Register">Register</a>
+        </li>
+    }
+</ul>
