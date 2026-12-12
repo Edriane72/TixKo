@@ -43,6 +43,7 @@ var app = builder.Build();
 
 // Seed Student and Organizer roles on startup
 await RoleSeeder.SeedRolesAsync(app.Services);
+await DbSeeder.SeedAsync(app.Services);
 
 // Configure the HTTP request pipeline
 if (!app.Environment.IsDevelopment())

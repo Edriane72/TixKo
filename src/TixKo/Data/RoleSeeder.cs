@@ -3,14 +3,14 @@ using Microsoft.AspNetCore.Identity;
 namespace TixKo.Data;
 
 /// <summary>
-/// Seeds the core TixKo authorization roles (Student and Organizer) on application startup.
+/// Seeds the core TixKo authorization roles (Student, Organizer, and Admin) on application startup.
 /// </summary>
 public static class RoleSeeder
 {
     public const string StudentRole = "Student";
     public const string OrganizerRole = "Organizer";
-
-    public static readonly string[] AllRoles = [StudentRole, OrganizerRole];
+    public const string AdminRole = "Admin";
+    public static readonly string[] AllRoles = [StudentRole, OrganizerRole, AdminRole];
 
     public static async Task SeedRolesAsync(IServiceProvider serviceProvider)
     {
