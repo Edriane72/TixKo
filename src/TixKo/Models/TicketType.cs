@@ -1,26 +1,17 @@
-using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
+namespace TixKo.Models;
 
-namespace TixKo.Models
+public class TicketType
 {
-    public class TicketType
-    {
-        public int TicketTypeId { get; set; }
+    public int TicketTypeId { get; set; }
 
-        [Required, StringLength(80)]
-        public string Name { get; set; } = string.Empty;
+    public int EventId { get; set; }
+    public Event? Event { get; set; }
 
-        [Column(TypeName = "decimal(10,2)")]
-        public decimal Price { get; set; }
+    public string TicketTier { get; set; } = string.Empty;
+    public string? TicketTierDescription { get; set; }
+    public decimal Price { get; set; }
+    public int QuantityTotal { get; set; }
 
-        [StringLength(40)]
-        public string? BadgeLabel { get; set; }
-
-        public int SeatCapacity { get; set; }
-
-        public int EventId { get; set; }
-        public Event? Event { get; set; }
-
-        public ICollection<TicketOrder> TicketOrders { get; set; } = new List<TicketOrder>();
-    }
+    public ICollection<EventSeat> EventSeats { get; set; } = new List<EventSeat>();
+    public ICollection<OrderItem> OrderItems { get; set; } = new List<OrderItem>();
 }
