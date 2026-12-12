@@ -69,7 +69,7 @@ namespace TixKo.Controllers
 
             await _userManager.UpdateAsync(user);
 
-            TempData["Success"] = "Transit profile preferences updated.";
+            TempData["Success"] = "Profile updated successfully.";
             return RedirectToAction(nameof(Index));
         }
     }

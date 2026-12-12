@@ -170,12 +170,12 @@ namespace TixKo.Controllers
         // POST: /ControlTower/CheckIn/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CheckIn(int ticketOrderId)
+        public async Task<IActionResult> CheckIn(int id)
         {
             var organizerId = GetCurrentUserId();
             var order = await _context.TicketOrders
                 .Include(t => t.Event)
-                .FirstOrDefaultAsync(t => t.TicketOrderId == ticketOrderId && t.Event != null && t.Event.OrganizerId == organizerId);
+                .FirstOrDefaultAsync(t => t.TicketOrderId == id && t.Event != null && t.Event.OrganizerId == organizerId);
 
             if (order == null)
             {
@@ -189,7 +189,7 @@ namespace TixKo.Controllers
             }
 
             order.Status = TicketOrderStatus.CheckedIn;
-            order.CheckedInAt = DateTime.UtcNow;
+            order.CheckedInAt = DateTime.Now;
             await _context.SaveChangesAsync();
 
             TempData["Success"] = $"Checked in {order.ReferenceCode}.";

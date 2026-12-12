@@ -7,7 +7,7 @@ using TixKo.Models;
 
 namespace TixKo.Controllers
 {
-    [Authorize]
+    [Authorize(Roles = nameof(UserRole.Student))]
     public class TicketsController : Controller
     {
         private readonly ApplicationDbContext _context;
@@ -17,12 +17,12 @@ namespace TixKo.Controllers
             _context = context;
         }
 
-        // GET: /Tickets/MyTickets (My Boarding Passes)
+        // GET: /Tickets/MyTickets
         [HttpGet]
         public async Task<IActionResult> MyTickets(string tab = "Upcoming")
         {
             var userId = GetCurrentUserId();
-            var now = DateTime.UtcNow;
+            var now = DateTime.Now;
 
             var tickets = await _context.TicketOrders
                 .Include(t => t.Event)
@@ -91,21 +91,23 @@ namespace TixKo.Controllers
                 return RedirectToAction("Details", "Events", new { id = eventId });
             }
 
+            var referenceCode = await GenerateUniqueReferenceCodeAsync();
+
             var order = new TicketOrder
             {
                 EventId = eventId,
                 TicketTypeId = ticketTypeId,
                 StudentId = userId,
-                ReferenceCode = GenerateReferenceCode(),
+                ReferenceCode = referenceCode,
                 Status = TicketOrderStatus.Confirmed,
-                ReservedAt = DateTime.UtcNow
+                ReservedAt = DateTime.Now
             };
 
             _context.TicketOrders.Add(order);
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();
 
-            TempData["Success"] = $"Seat locked! Reference Code: {order.ReferenceCode}";
+            TempData["Success"] = $"Ticket confirmed! Reference Code: {order.ReferenceCode}";
             return RedirectToAction(nameof(MyTickets));
         }
 
@@ -142,10 +144,17 @@ namespace TixKo.Controllers
             return User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
         }
 
-        private static string GenerateReferenceCode()
+        private async Task<string> GenerateUniqueReferenceCodeAsync()
         {
-            var randomSuffix = Random.Shared.Next(1000, 9999);
-            return $"TXK-{DateTime.UtcNow.Year}-{randomSuffix}";
+            string code;
+            do
+            {
+                var randomSuffix = Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
+                code = $"TXK-{DateTime.Now.Year}-{randomSuffix}";
+            }
+            while (await _context.TicketOrders.AnyAsync(t => t.ReferenceCode == code));
+
+            return code;
         }
     }
 }
