@@ -67,7 +67,7 @@
     var fBooked = featured.Registrations.Count(r => r.RegistrationStatus != RegistrationStatus.Cancelled);
     var fRemaining = Math.Max(0, fTotal - fBooked);
     var fMinPrice = featured.TicketTypes.Any() ? featured.TicketTypes.Min(t => t.Price) : 0m;
-    var fCode = $"TXK-{featured.StartDateTime.Year}-{featured.EventId:D4}";
+    var fCode = $"EVT-{featured.StartDateTime.Year}-{featured.EventId:D4}";
     var fCampus = featured.Venue?.Campus?.CampusName ?? "All Lines";
 
     <section class="tk-card d-flex flex-column flex-lg-row overflow-hidden mb-4">
@@ -79,7 +79,7 @@
                         <i data-lucide="star" style="width:13px;height:13px;"></i>
                         Featured Express &bull; @fCampus
                     </span>
-                    <span class="tk-mono small text-muted">PASS #@fCode</span>
+                    <span class="tk-mono small text-muted">EVENT #@fCode</span>
                 </div>
 
                 <h1 class="tk-page-title mb-2" style="font-size: clamp(1.6rem, 2.8vw, 2.15rem);">
@@ -134,16 +134,15 @@
                     </div>
                 </div>
 
-                <button type="button"
-                        class="btn btn-light border rounded-3 d-inline-flex align-items-center justify-content-center"
-                        style="width:40px;height:40px;"
-                        aria-label="Preview express pass QR code"
-                        title="Preview Express Pass QR"
-                        data-tk-qr-code="@fCode"
-                        data-tk-qr-title="@featured.EventName"
-                        data-tk-qr-meta="@($"{featured.Venue?.VenueName ?? fCampus} \u2022 {featured.StartDateTime:MMM dd, hh:mm tt}")">
-                    <i data-lucide="qr-code" style="width:20px;height:20px;"></i>
-                </button>
+                <a asp-action="Details"
+                   asp-route-id="@featured.EventId"
+                   asp-route-mode="@modeRoute"
+                   class="btn btn-light border rounded-3 d-inline-flex align-items-center justify-content-center"
+                   style="width:40px;height:40px;"
+                   aria-label="View event details"
+                   title="View Event Details">
+                    <i data-lucide="arrow-right" style="width:18px;height:18px;"></i>
+                </a>
             </div>
         </div>
     </section>

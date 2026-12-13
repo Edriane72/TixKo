@@ -19,14 +19,14 @@
                 }
 
                 <div class="mt-4 d-flex justify-content-center gap-2">
-                    <a asp-controller="Home" asp-action="Index" class="btn btn-primary">Return to Home</a>
+                    <a asp-controller="Events" asp-action="Index" class="btn btn-primary">Return to Events</a>
                     @if (User.IsInRole("Student"))
                     {
-                        <a asp-controller="Student" asp-action="BrowseEvents" class="btn btn-outline-secondary">Go to Browse Events</a>
+                        <a asp-controller="Tickets" asp-action="MyTickets" class="btn btn-outline-secondary">Go to My Tickets</a>
                     }
                     else if (User.IsInRole("Organizer"))
                     {
-                        <a asp-controller="Organizer" asp-action="Dashboard" class="btn btn-outline-secondary">Go to Organizer Dashboard</a>
+                        <a asp-controller="ControlTower" asp-action="Index" class="btn btn-outline-secondary">Go to Control Tower</a>
                     }
                 </div>
             </div>

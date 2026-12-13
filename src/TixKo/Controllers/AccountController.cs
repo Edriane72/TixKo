@@ -88,6 +88,8 @@ namespace TixKo.Controllers
             string? college)
         {
             var isOrganizer = role == "Organizer";
+            ViewBag.ActiveTab = "register";
+            ViewBag.ActiveRole = isOrganizer ? "Organizer" : "Student";
 
             if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(passcode))
             {
@@ -127,7 +129,7 @@ namespace TixKo.Controllers
 
             if (await _userManager.FindByEmailAsync(normalizedEmail) != null)
             {
-                return await GateErrorAsync("Invalid credentials.");
+                return await GateErrorAsync("An account with that email is already registered.");
             }
 
             // The login and its profile row are saved together or not at all.
@@ -184,6 +186,13 @@ namespace TixKo.Controllers
             return isOrganizer
                 ? RedirectToAction("Index", "ControlTower")
                 : RedirectToAction("Index", "Events");
+        }
+
+        [HttpGet]
+        public IActionResult AccessDenied(string? returnUrl = null)
+        {
+            ViewData["ReturnUrl"] = returnUrl;
+            return View();
         }
 
         [HttpPost]
