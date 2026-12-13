@@ -1,0 +1,114 @@
+@model TixKo.Models.Ticket
+@using TixKo.Models
+@{
+    ViewData["Title"] = $"Boarding Pass {Model.TicketCode}";
+    var reg = Model.Registration!;
+    var ev = reg.Event!;
+    var tier = reg.OrderItem?.TicketType;
+    var order = reg.OrderItem?.Order;
+    var seat = reg.EventSeat?.Seat;
+    var isCancelled = Model.TicketStatus == TicketStatus.Cancelled;
+    var isUsed = Model.TicketStatus == TicketStatus.Used;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <a asp-action="MyTickets" class="tk-btn tk-btn-white tk-btn-sm">
+        <i data-lucide="arrow-left" style="width:15px;height:15px;"></i>
+        Back to My Boarding Passes
+    </a>
+
+    <span class="tk-kicker-muted">
+        PASS #@Model.TicketCode &bull; PLATFORM @ev.EventId.ToString("D2")
+    </span>
+</div>
+
+<div class="tk-card overflow-hidden">
+    <div class="tk-pass-header @(isCancelled ? "cancelled" : "")">
+        <div class="d-flex align-items-center gap-2">
+            <span class="tk-mono small fw-semibold">@Model.TicketCode</span>
+        </div>
+
+        @if (isUsed)
+        {
+            <span class="tk-pill tk-pill-primary">STAMPED</span>
+        }
+        else if (isCancelled)
+        {
+            <span class="tk-pill tk-pill-danger">CANCELLED</span>
+        }
+        else
+        {
+            <span class="tk-pill tk-pill-success">CONFIRMED</span>
+        }
+    </div>
+
+    <div class="p-4">
+        <h1 class="fw-bold mb-1" style="font-size: 1.5rem;">@ev.EventName</h1>
+        <p class="text-muted small mb-4">
+            @(ev.Venue?.VenueName ?? "PUP Venue") (@(ev.Venue?.Campus?.CampusName ?? "PUP")) &bull;
+            @ev.StartDateTime.ToString("ddd, MMM dd, yyyy hh:mm tt")
+        </p>
+
+        <div class="row g-3">
+            <div class="col-6 col-md-3">
+                <div class="tk-kicker-muted" style="font-size:0.66rem;">PASSENGER</div>
+                <div class="fw-semibold small mt-1">
+                    @(reg.Attendee != null ? $"{reg.Attendee.FirstName} {reg.Attendee.LastName}" : reg.StudentNumber)
+                </div>
+                <div class="tk-mono small text-muted">@reg.StudentNumber</div>
+            </div>
+
+            <div class="col-6 col-md-3">
+                <div class="tk-kicker-muted" style="font-size:0.66rem;">TIER &amp; FEE</div>
+                <div class="fw-semibold small mt-1">@(tier?.TicketTier ?? "General")</div>
+                <div class="small text-muted">@((tier?.Price ?? 0m) == 0 ? "Free Pass" : $"₱{tier!.Price:N2}")</div>
+            </div>
+
+            <div class="col-6 col-md-3">
+                <div class="tk-kicker-muted" style="font-size:0.66rem;">ASSIGNED SEAT</div>
+                <div class="tk-mono fw-semibold small mt-1">
+                    @(seat != null ? $"{seat.Section}-{seat.RowLabel}{seat.SeatNumber}" : "General")
+                </div>
+            </div>
+
+            <div class="col-6 col-md-3">
+                <div class="tk-kicker-muted" style="font-size:0.66rem;">ORDER REF</div>
+                <div class="tk-mono fw-semibold small mt-1">@(order?.OrderReferenceCode ?? Model.TicketCode)</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="tk-perf-h"></div>
+
+    <div class="px-4 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2"
+         style="background: rgba(245, 247, 250, 0.65);">
+        <span class="tk-mono small text-muted">
+            Issued @DateTime.SpecifyKind(Model.IssuedAt, DateTimeKind.Utc).ToLocalTime().ToString("MMM dd, yyyy h:mm tt")
+        </span>
+
+        <div class="d-flex align-items-center gap-2">
+            @if (Model.TicketStatus == TicketStatus.Valid)
+            {
+                <form asp-action="Cancel"
+                      asp-route-id="@Model.TicketId"
+                      method="post"
+                      class="d-inline"
+                      onsubmit="return confirm('Cancel boarding pass @Model.TicketCode and release your seat?');">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="tk-btn tk-btn-soft-danger tk-btn-sm">
+                        Cancel Booking
+                    </button>
+                </form>
+            }
+
+            <button type="button"
+                    class="tk-btn tk-btn-yellow tk-btn-sm"
+                    data-tk-qr-code="@Model.TicketCode"
+                    data-tk-qr-title="@ev.EventName"
+                    data-tk-qr-meta="@($"{ev.Venue?.VenueName} • {ev.StartDateTime:MMM dd, hh:mm tt}")">
+                <i data-lucide="qr-code" style="width:15px;height:15px;"></i>
+                Show QR
+            </button>
+        </div>
+    </div>
+</div>
