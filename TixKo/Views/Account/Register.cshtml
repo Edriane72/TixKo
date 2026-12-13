@@ -1,0 +1,131 @@
+@model TixKo.ViewModels.Auth.RegisterViewModel
+@using TixKo.Data
+
+@{
+    ViewData["Title"] = "Register";
+    var branches = new[]
+    {
+        "PUP Sta. Mesa (Main)",
+        "PUP Taguig",
+        "PUP Quezon City",
+        "PUP San Juan",
+        "PUP Parañaque",
+        "PUP Sto. Tomas",
+        "PUP Maragondon",
+        "PUP Bataan",
+        "PUP Santa Rosa",
+        "PUP Lopez",
+        "Other PUP Branch"
+    };
+}
+
+<div class="row justify-content-center mt-4">
+    <div class="col-md-7 col-lg-6">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h2 class="card-title mb-1">Create a TixKo Account</h2>
+                <p class="text-muted mb-4">Register as a PUP Student or Event Organizer.</p>
+
+                <form asp-controller="Account" asp-action="Register" method="post">
+                    <input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" />
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="Role" class="form-label fw-semibold"></label>
+                        <select asp-for="Role" class="form-select" id="roleSelect">
+                            <option value="@RoleSeeder.StudentRole">Student (Attendee)</option>
+                            <option value="@RoleSeeder.OrganizerRole">Event Organizer</option>
+                        </select>
+                        <span asp-validation-for="Role" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="FullName" class="form-label"></label>
+                        <input asp-for="FullName" class="form-control" placeholder="e.g., Juan Dela Cruz" />
+                        <span asp-validation-for="FullName" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Email" class="form-label"></label>
+                        <input asp-for="Email" class="form-control" autocomplete="username" placeholder="name@iskolarngbayan.pup.edu.ph" />
+                        <span asp-validation-for="Email" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="CampusBranch" class="form-label"></label>
+                        <select asp-for="CampusBranch" class="form-select">
+                            @foreach (var branch in branches)
+                            {
+                                <option value="@branch">@branch</option>
+                            }
+                        </select>
+                        <span asp-validation-for="CampusBranch" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3" id="studentNumberGroup">
+                        <label asp-for="StudentNumber" class="form-label"></label>
+                        <input asp-for="StudentNumber" class="form-control" placeholder="e.g., 2024-00123-MN-0" />
+                        <span asp-validation-for="StudentNumber" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3 d-none" id="organizationNameGroup">
+                        <label asp-for="OrganizationName" class="form-label"></label>
+                        <input asp-for="OrganizationName" class="form-control" placeholder="e.g., PUP CCIS Student Council" />
+                        <span asp-validation-for="OrganizationName" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="CollegeOrDepartment" class="form-label"></label>
+                        <input asp-for="CollegeOrDepartment" class="form-control" placeholder="e.g., CCIS, CBA, CE" />
+                        <span asp-validation-for="CollegeOrDepartment" class="text-danger small"></span>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="Password" class="form-label"></label>
+                            <input asp-for="Password" class="form-control" autocomplete="new-password" />
+                            <span asp-validation-for="Password" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="ConfirmPassword" class="form-label"></label>
+                            <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" />
+                            <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="form-text mb-3">
+                        Password must be at least 6 characters and include an uppercase letter, lowercase letter, and a number.
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100">Register</button>
+                </form>
+
+                <hr class="my-4" />
+                <p class="text-center mb-0">
+                    Already have an account?
+                    <a asp-controller="Account" asp-action="Login">Log in here</a>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const roleSelect = document.getElementById('roleSelect');
+            const studentGroup = document.getElementById('studentNumberGroup');
+            const orgGroup = document.getElementById('organizationNameGroup');
+
+            function toggleRoleFields() {
+                const isOrganizer = roleSelect.value === '@RoleSeeder.OrganizerRole';
+                studentGroup.classList.toggle('d-none', isOrganizer);
+                orgGroup.classList.toggle('d-none', !isOrganizer);
+            }
+
+            roleSelect.addEventListener('change', toggleRoleFields);
+            toggleRoleFields();
+        })();
+    </script>
+}
