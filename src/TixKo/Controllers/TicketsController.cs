@@ -6,7 +6,7 @@ using TixKo.ViewModels.Booking;
 
 namespace TixKo.Controllers
 {
-    [Authorize]
+    [Authorize(Roles = "Student")]
     public class TicketsController : Controller
     {
         private readonly IBookingService _bookingService;

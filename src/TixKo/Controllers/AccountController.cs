@@ -26,6 +26,16 @@ namespace TixKo.Controllers
         public async Task<IActionResult> StationGate(string? returnUrl = null)
         {
             ViewBag.ReturnUrl = returnUrl;
+
+            if (!string.IsNullOrWhiteSpace(returnUrl) && User.Identity?.IsAuthenticated != true)
+            {
+                ViewBag.ActiveTab = "register";
+                if (TempData["Info"] == null && TempData["Error"] == null)
+                {
+                    TempData["Info"] = "You need to sign up or sign in first to access that page.";
+                }
+            }
+
             return await GateViewAsync();
         }
 

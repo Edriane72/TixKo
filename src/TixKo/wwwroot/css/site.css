@@ -616,16 +616,21 @@ body.tk-body::before {
 }
 
 .tk-wallet-back-1 {
+  position: relative;
+  z-index: 1;
   margin: 0 1.35rem -1.25rem;
   opacity: 0.92;
 }
 
 .tk-wallet-back-2 {
+  position: relative;
+  z-index: 2;
   margin: 0 0.65rem -1.2rem;
 }
 
 .tk-wallet-front {
   position: relative;
+  z-index: 3;
   border-radius: 1.15rem;
   padding: 1.45rem 1.35rem 1.25rem;
   background: linear-gradient(145deg, rgba(16, 74, 184, 0.96) 0%, rgba(0, 57, 166, 0.95) 65%, rgba(0, 42, 128, 0.98) 100%);
@@ -904,6 +909,12 @@ body.tk-body::before {
   background: rgba(214, 245, 227, 0.92);
   border: 1px solid rgba(0, 122, 50, 0.25);
   color: var(--tk-on-success-container);
+}
+
+.tk-alert-info {
+  background: rgba(216, 228, 255, 0.92);
+  border: 1px solid rgba(0, 57, 166, 0.25);
+  color: var(--tk-on-blue-container);
 }
 
 .tk-alert-danger {
@@ -1457,5 +1468,513 @@ body.tk-body::before {
   .tk-express-stub {
     width: 100%;
     border-radius: 0 0 1.15rem 1.15rem;
+  }
+}
+
+/* ==========================================================================
+   Flowy Eventbrite-Inspired Motion & Micro-Interactions
+   Preserves visual design, layout, colors, and typography; disabled for
+   users who prefer reduced motion.
+   ========================================================================== */
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --tk-ease-flow: cubic-bezier(0.16, 1, 0.3, 1);
+    --tk-ease-snappy: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Prevent first-frame flash before site.js attaches animation classes */
+  html.tk-anim-prep main {
+    opacity: 0;
+  }
+
+  @keyframes tkFadeUp {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes tkAlertIn {
+    from {
+      opacity: 0;
+      transform: translateY(-10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes tkDropIn {
+    from {
+      opacity: 0;
+      transform: translateY(-6px) scale(0.975);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes tkPanelFade {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes tkModalPop {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.95);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes tkFlowFromLeft {
+    from {
+      opacity: 0;
+      transform: translateX(-64px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes tkWaveRise {
+    from {
+      opacity: 0;
+      transform: translateY(42px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes tkTextFollowUp {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+      filter: blur(3px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+      filter: blur(0);
+    }
+  }
+
+  @keyframes tkPopFollowUp {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.9);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  /* Opening Choreographed Keyframe Classes (immune to transition overrides & paint batching) */
+  .tk-flow-left {
+    animation: tkFlowFromLeft 850ms var(--tk-ease-flow) var(--tk-reveal-delay, 0ms) both;
+  }
+
+  .tk-wave-rise {
+    animation: tkWaveRise 780ms var(--tk-ease-flow) var(--tk-reveal-delay, 0ms) both;
+  }
+
+  .tk-text-followup {
+    animation: tkTextFollowUp 460ms var(--tk-ease-flow) var(--tk-reveal-delay, 0ms) both;
+  }
+
+  .tk-pop-followup {
+    animation: tkPopFollowUp 440ms var(--tk-ease-flow) var(--tk-reveal-delay, 0ms) both;
+  }
+
+  /* Scroll-Reveal States (below the fold) */
+  .tk-reveal {
+    opacity: 0;
+    transform: translateY(34px) scale(0.985);
+  }
+
+  .tk-reveal.tk-in-view {
+    animation: tkWaveRise 860ms var(--tk-ease-flow) var(--tk-reveal-delay, 0ms) both;
+  }
+
+  .tk-text-reveal {
+    opacity: 0;
+    transform: translateY(18px);
+    filter: blur(3px);
+  }
+
+  .tk-text-reveal.tk-in-view {
+    animation: tkTextFollowUp 760ms var(--tk-ease-flow) var(--tk-reveal-delay, 0ms) both;
+  }
+
+  .tk-pop-reveal {
+    opacity: 0;
+    transform: translateY(14px) scale(0.9);
+  }
+
+  .tk-pop-reveal.tk-in-view {
+    animation: tkPopFollowUp 700ms var(--tk-ease-flow) var(--tk-reveal-delay, 0ms) both;
+  }
+
+  .tk-row-reveal {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+
+  .tk-row-reveal.tk-in-view {
+    animation: tkWaveRise 720ms var(--tk-ease-flow) var(--tk-reveal-delay, 0ms) both;
+  }
+
+  /* Navbar Soft Initial Cascade */
+  .tk-nav {
+    animation: tkAlertIn 650ms var(--tk-ease-flow) both;
+  }
+
+  .tk-nav .tk-brand {
+    animation: tkFadeUp 680ms var(--tk-ease-flow) 60ms both;
+  }
+
+  .tk-nav .tk-search-pill {
+    animation: tkFadeUp 720ms var(--tk-ease-flow) 120ms both;
+  }
+
+  .tk-nav .navbar-nav .nav-item:nth-child(1) { animation: tkFadeUp 680ms var(--tk-ease-flow) 170ms both; }
+  .tk-nav .navbar-nav .nav-item:nth-child(2) { animation: tkFadeUp 680ms var(--tk-ease-flow) 220ms both; }
+  .tk-nav .navbar-nav .nav-item:nth-child(3) { animation: tkFadeUp 680ms var(--tk-ease-flow) 270ms both; }
+  .tk-nav .navbar-nav .nav-item:nth-child(4) { animation: tkFadeUp 680ms var(--tk-ease-flow) 320ms both; }
+
+  .tk-nav .tk-user-pill,
+  .tk-nav .tk-mode-btn {
+    animation: tkFadeUp 700ms var(--tk-ease-flow) 360ms both;
+  }
+
+  /* Sticky Top Navbar: silky frosted settle on scroll */
+  .tk-nav {
+    transition: background-color 280ms var(--tk-ease-flow),
+                box-shadow 280ms var(--tk-ease-flow),
+                border-color 280ms var(--tk-ease-flow),
+                backdrop-filter 280ms var(--tk-ease-flow);
+  }
+
+  .tk-nav.tk-nav-scrolled {
+    background-color: rgba(11, 12, 14, 0.90);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-bottom-color: rgba(255, 255, 255, 0.14);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.32);
+  }
+
+  .tk-logo-badge {
+    transition: transform 240ms var(--tk-ease-flow), box-shadow 240ms ease-out;
+  }
+
+  .tk-brand:hover .tk-logo-badge {
+    transform: scale(1.07) rotate(-2deg);
+    box-shadow: 0 4px 12px rgba(252, 204, 10, 0.42);
+  }
+
+  /* Nav Links: smooth hover fill + flowy center-out underline */
+  .tk-nav-link {
+    position: relative;
+    transition: color 220ms ease-out, background-color 220ms ease-out;
+  }
+
+  .tk-nav-link::after {
+    content: "";
+    position: absolute;
+    left: 0.65rem;
+    right: 0.65rem;
+    bottom: 0.18rem;
+    height: 2px;
+    border-radius: 999px;
+    background-color: var(--tk-yellow);
+    transform: scaleX(0);
+    transform-origin: center;
+    opacity: 0;
+    transition: transform 260ms var(--tk-ease-flow), opacity 200ms ease-out;
+  }
+
+  .tk-nav-link:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+  }
+
+  .tk-nav-link:hover::after,
+  .tk-nav-link.active::after {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+
+  /* Action Buttons, Chips & Toggles: silky hover lift + tactile press */
+  .tk-btn,
+  .tk-mode-btn,
+  .tk-search-submit,
+  .tk-user-pill,
+  .tk-campus-chip,
+  .tk-demo-chip,
+  .tk-preset-chip,
+  .tk-tab-pill,
+  .tk-role-btn,
+  .tk-add-tier-btn,
+  .tk-campus-line-tile {
+    transition: transform 240ms var(--tk-ease-flow),
+                background-color 200ms ease-out,
+                border-color 200ms ease-out,
+                color 200ms ease-out,
+                box-shadow 240ms var(--tk-ease-flow);
+  }
+
+  .tk-btn:hover:not(:disabled),
+  .tk-mode-btn:hover,
+  .tk-campus-chip:hover,
+  .tk-demo-chip:hover,
+  .tk-preset-chip:hover,
+  .tk-campus-line-tile:hover {
+    transform: translateY(-2px);
+  }
+
+  .tk-btn:active:not(:disabled),
+  .tk-mode-btn:active,
+  .tk-search-submit:active,
+  .tk-campus-chip:active,
+  .tk-demo-chip:active,
+  .tk-preset-chip:active,
+  .tk-add-tier-btn:active {
+    transform: translateY(0) scale(0.975);
+  }
+
+  .tk-btn:focus-visible,
+  .tk-mode-btn:focus-visible,
+  .tk-nav-link:focus-visible,
+  .tk-user-pill:focus-visible,
+  .tk-campus-chip:focus-visible,
+  .tk-tier-option:focus-visible,
+  .tk-tab-pill:focus-visible,
+  .tk-role-btn:focus-visible,
+  .tk-underline-tab:focus-visible {
+    outline: 2px solid var(--tk-blue);
+    outline-offset: 2px;
+  }
+
+  .tk-nav .tk-nav-link:focus-visible,
+  .tk-nav .tk-mode-btn:focus-visible,
+  .tk-nav .tk-user-pill:focus-visible {
+    outline-color: var(--tk-yellow);
+  }
+
+  /* Dropdown Menu Entrance & Item Glide */
+  .tk-dropdown-menu.show {
+    animation: tkDropIn 220ms var(--tk-ease-flow) both;
+  }
+
+  .tk-dropdown-menu .dropdown-item {
+    transition: background-color 180ms ease-out, color 180ms ease-out, transform 200ms var(--tk-ease-flow);
+  }
+
+  .tk-dropdown-menu .dropdown-item:hover {
+    transform: translateX(3px);
+  }
+
+  /* Primary headings & kickers are choreographed via .tk-text-reveal in site.js */
+
+  /* Event Cards, Folder Tabs & Artwork Sheen Glide */
+  .tk-card-hover {
+    transition: transform 320ms var(--tk-ease-flow),
+                box-shadow 320ms var(--tk-ease-flow),
+                border-color 240ms ease-out;
+  }
+
+  .tk-card-hover:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 20px 44px rgba(11, 12, 14, 0.13);
+  }
+
+  .tk-folder-tab {
+    transition: transform 320ms var(--tk-ease-flow),
+                background-color 220ms ease-out,
+                color 220ms ease-out;
+  }
+
+  .tk-folder:has(.tk-card-hover:hover) .tk-folder-tab {
+    transform: translateY(-5px);
+  }
+
+  .tk-ticket-art::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, transparent 25%, rgba(255, 255, 255, 0.16) 50%, transparent 75%);
+    transform: translateX(-120%);
+    transition: transform 650ms var(--tk-ease-flow);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .tk-card-hover:hover .tk-ticket-art::before,
+  .tk-card:hover .tk-ticket-art::before {
+    transform: translateX(120%);
+  }
+
+  .tk-ticket-art > div {
+    transition: transform 340ms var(--tk-ease-flow);
+  }
+
+  .tk-card-hover:hover .tk-ticket-art > div {
+    transform: scale(1.04);
+  }
+
+  /* Ticket Tier Options: smooth hover elevation & selection flow */
+  .tk-tier-option {
+    transition: transform 240ms var(--tk-ease-flow),
+                border-color 200ms ease-out,
+                box-shadow 240ms var(--tk-ease-flow),
+                background-color 200ms ease-out;
+  }
+
+  .tk-tier-option:hover:not(.disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(0, 57, 166, 0.10);
+  }
+
+  .tk-tier-option:active:not(.disabled) {
+    transform: translateY(0) scale(0.99);
+  }
+
+  /* Stacked Wallet Pass Deck: silky fanned hover glide + sheen */
+  .tk-wallet-back,
+  .tk-wallet-front {
+    transition: transform 360ms var(--tk-ease-flow), box-shadow 360ms var(--tk-ease-flow);
+  }
+
+  .tk-wallet-front::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, transparent 25%, rgba(255, 255, 255, 0.14) 50%, transparent 75%);
+    transform: translateX(-120%);
+    transition: transform 720ms var(--tk-ease-flow);
+    pointer-events: none;
+  }
+
+  .tk-wallet-deck:hover .tk-wallet-front::before {
+    transform: translateX(120%);
+  }
+
+  .tk-wallet-deck:hover .tk-wallet-back-1 {
+    transform: translateY(-8px) rotate(-0.8deg);
+  }
+
+  .tk-wallet-deck:hover .tk-wallet-back-2 {
+    transform: translateY(-4px) rotate(0.4deg);
+  }
+
+  .tk-wallet-deck:hover .tk-wallet-front {
+    transform: translateY(-2px);
+  }
+
+  /* Smooth Capacity Bar Glide */
+  .tk-capacity-fill {
+    transition: width 950ms var(--tk-ease-flow);
+  }
+
+  /* Forms, Inputs, Search Pill & Auth Tab Panels */
+  .tk-search-pill {
+    transition: border-color 220ms ease-out, background-color 220ms ease-out, box-shadow 220ms ease-out;
+  }
+
+  .tk-search-pill:focus-within {
+    box-shadow: 0 0 0 3px rgba(252, 204, 10, 0.22);
+  }
+
+  .tk-input-icon-wrap .tk-input-icon {
+    transition: color 200ms ease-out;
+  }
+
+  .tk-input-icon-wrap:focus-within .tk-input-icon {
+    color: var(--tk-blue);
+  }
+
+  .tk-input-icon-wrap .tk-input-action {
+    transition: color 180ms ease-out, transform 180ms var(--tk-ease-flow);
+  }
+
+  .tk-input-icon-wrap .tk-input-action:active {
+    transform: translateY(-50%) scale(0.90);
+  }
+
+  #gateLoginPanel:not(.d-none),
+  #gateRegisterPanel:not(.d-none) {
+    animation: tkPanelFade 280ms var(--tk-ease-flow) both;
+  }
+
+  /* Manifest Table Row Hover & KPI / Stop Card Smooth Polish */
+  .tk-manifest-table tbody tr {
+    transition: background-color 180ms ease-out;
+  }
+
+  .tk-kpi-card,
+  .tk-stop-card,
+  .tk-branch-mini {
+    transition: transform 280ms var(--tk-ease-flow),
+                box-shadow 280ms var(--tk-ease-flow),
+                border-color 220ms ease-out;
+  }
+
+  .tk-kpi-card:hover,
+  .tk-stop-card:hover,
+  .tk-branch-mini:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--tk-shadow-lg);
+  }
+
+  /* Alerts, Confirmation Boxes & Turnstile QR Modal */
+  .tk-alert,
+  .tk-punched-box {
+    animation: tkAlertIn 320ms var(--tk-ease-flow) both;
+  }
+
+  #tkQrModal.show .tk-modal-content {
+    animation: tkModalPop 280ms var(--tk-ease-flow) both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tk-flow-left,
+  .tk-wave-rise,
+  .tk-text-followup,
+  .tk-pop-followup,
+  .tk-reveal,
+  .tk-text-reveal,
+  .tk-pop-reveal,
+  .tk-row-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
