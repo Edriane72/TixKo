@@ -121,6 +121,16 @@ namespace TixKo.Data
             builder.Entity<CheckIn>()
                 .HasOne(c => c.ScannedBy).WithMany().HasForeignKey(c => c.ScannedById);
 
+            builder.Entity<Order>()
+                .HasOne(o => o.Attendee)
+                .WithMany(a => a.Orders)
+                .HasForeignKey(o => o.StudentNumber);
+
+            builder.Entity<Registration>()
+                .HasOne(r => r.Attendee)
+                .WithMany(a => a.Registrations)
+                .HasForeignKey(r => r.StudentNumber);
+
             // Avoid SQL Server "multiple cascade paths" errors:
             // no automatic cascade deletes on our own tables
             foreach (var fk in builder.Model.GetEntityTypes()
