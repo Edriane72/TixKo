@@ -121,12 +121,15 @@
                             <i data-lucide="train-front" style="width:18px;height:18px;color:var(--tk-blue);margin-top:2px;flex-shrink:0;"></i>
                             <div>
                                 <div class="small text-muted mb-1">Eligible Riders</div>
-                                <div class="d-flex align-items-center gap-1 flex-wrap mb-1">
-                                    <span class="tk-line-circle tk-line-circle-sm tk-line-red">M</span>
-                                    <span class="tk-line-circle tk-line-circle-sm tk-line-blue">E</span>
-                                    <span class="tk-line-circle tk-line-circle-sm tk-line-yellow">T</span>
-                                    <span class="tk-line-circle tk-line-circle-sm tk-line-green">S</span>
-                                </div>
+                                @if (string.IsNullOrWhiteSpace(Model.EligibilityDescription) || Model.EligibilityDescription.Contains("all", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    <div class="d-flex align-items-center gap-1 flex-wrap mb-1">
+                                        <span class="tk-line-circle tk-line-circle-sm tk-line-red">M</span>
+                                        <span class="tk-line-circle tk-line-circle-sm tk-line-blue">E</span>
+                                        <span class="tk-line-circle tk-line-circle-sm tk-line-yellow">T</span>
+                                        <span class="tk-line-circle tk-line-circle-sm tk-line-green">S</span>
+                                    </div>
+                                }
                                 <div class="small fw-semibold text-dark">
                                     @(string.IsNullOrWhiteSpace(Model.EligibilityDescription) ? "Open to PUP Branches" : Model.EligibilityDescription)
                                 </div>
