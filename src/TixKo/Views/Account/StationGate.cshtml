@@ -462,8 +462,8 @@
             forgotBtn.addEventListener('click', () => forgotNote.classList.toggle('d-none'));
         }
 
-        setRole('Student');
-        setTab('login');
+        setRole('@((ViewBag.ActiveRole as string) == "Organizer" ? "Organizer" : "Student")');
+        setTab('@((ViewBag.ActiveTab as string) == "register" ? "register" : "login")');
     })();
 </script>
 }

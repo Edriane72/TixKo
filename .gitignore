@@ -12,6 +12,3 @@ obj/
 *.DotSettings.user
 launchSettings.json
 appsettings.Development.json
-
-#remove at integration (last sprint) 
-**/Migrations/

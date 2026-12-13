@@ -265,7 +265,8 @@
                                               asp-route-id="@ev.EventId"
                                               method="post"
                                               class="d-inline"
-                                              onsubmit="return confirm('Cancel @ev.EventName and release all active student reservations?');">
+                                              data-confirm="Cancel @ev.EventName and release all active student reservations?"
+                                              onsubmit="return confirm(this.dataset.confirm);">
                                             @Html.AntiForgeryToken()
                                             <button type="submit" class="tk-btn tk-btn-soft-danger tk-btn-sm">
                                                 Cancel
