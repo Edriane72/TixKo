@@ -1,8 +1,4 @@
 @model ProfileViewModel
-@using Microsoft.EntityFrameworkCore
-@using TixKo.Data
-@using TixKo.Models
-@inject ApplicationDbContext Db
 
 @{
     ViewData["Title"] = "Personal Transit Profile";
@@ -22,48 +18,9 @@
         ? $"{Model.Attendee.FirstName.FirstOrDefault()}{Model.Attendee.LastName.FirstOrDefault()}".ToUpperInvariant()
         : (Model.Organizer?.OrganizerName.FirstOrDefault().ToString().ToUpperInvariant() ?? "TK");
 
-    List<Registration> recentPasses = new();
-    List<Event> hostedEvents = new();
-    int totalHostedBookings = 0;
-
-    if (Model.Attendee != null)
-    {
-        recentPasses = await Db.Registrations.AsNoTracking()
-            .Include(r => r.Event).ThenInclude(e => e!.Venue).ThenInclude(v => v!.Campus)
-            .Include(r => r.Ticket)
-            .Where(r => r.StudentNumber == Model.Attendee.StudentNumber && r.RegistrationStatus != RegistrationStatus.Cancelled)
-            .OrderByDescending(r => r.RegistrationDate)
-            .Take(3)
-            .ToListAsync();
-    }
-
-    if (Model.Organizer != null)
-    {
-        hostedEvents = await Db.Events.AsNoTracking()
-            .Include(e => e.Venue).ThenInclude(v => v!.Campus)
-            .Include(e => e.Registrations)
-            .Where(e => e.OrganizerId == Model.Organizer.OrganizerId)
-            .OrderByDescending(e => e.StartDateTime)
-            .ToListAsync();
-
-        totalHostedBookings = hostedEvents.Sum(e => e.Registrations.Count(r => r.RegistrationStatus != RegistrationStatus.Cancelled));
-    }
-}
-
-@functions {
-    private static (string Code, string LineClass) GetLineInfo(string? campusName)
-    {
-        var name = campusName?.Trim() ?? string.Empty;
-        if (name.Contains("Sta. Mesa", StringComparison.OrdinalIgnoreCase)) return ("M", "tk-line-red");
-        if (name.Contains("CEA", StringComparison.OrdinalIgnoreCase)) return ("E", "tk-line-blue");
-        if (name.Contains("Quezon", StringComparison.OrdinalIgnoreCase)) return ("Q", "tk-line-blue");
-        if (name.Contains("Taguig", StringComparison.OrdinalIgnoreCase)) return ("T", "tk-line-yellow");
-        if (name.Contains("San Juan", StringComparison.OrdinalIgnoreCase)) return ("S", "tk-line-green");
-        if (name.Contains("COC", StringComparison.OrdinalIgnoreCase)) return ("C", "tk-line-purple");
-        if (name.Contains("Hasmin", StringComparison.OrdinalIgnoreCase)) return ("H", "tk-line-teal");
-        var code = string.IsNullOrEmpty(name) ? "P" : name[0].ToString().ToUpperInvariant();
-        return (code, "tk-line-ink");
-    }
+    var recentPasses = Model.RecentPasses;
+    var hostedEvents = Model.HostedEvents;
+    var totalHostedBookings = Model.TotalHostedBookings;
 }
 
 <!-- Top Header -->
@@ -147,7 +104,7 @@
                     <div class="row g-2">
                         @foreach (var c in Model.Campuses)
                         {
-                            var line = GetLineInfo(c.CampusName);
+                            var line = CampusLineStyle.Get(c.CampusName);
                             var isHome = c.CampusId == campusId;
                             <div class="col-6">
                                 <a asp-controller="Events"
@@ -405,7 +362,7 @@
                     @foreach (var reg in recentPasses)
                     {
                         var ev = reg.Event!;
-                        var line = GetLineInfo(ev.Venue?.Campus?.CampusName);
+                        var line = CampusLineStyle.Get(ev.Venue?.Campus?.CampusName);
                         var isUsed = reg.Ticket?.TicketStatus == TicketStatus.Used;
                         <div class="tk-stamp-row">
                             <div class="d-flex align-items-center gap-3 min-w-0">
@@ -448,7 +405,7 @@
                 {
                     @foreach (var ev in hostedEvents.Take(3))
                     {
-                        var line = GetLineInfo(ev.Venue?.Campus?.CampusName);
+                        var line = CampusLineStyle.Get(ev.Venue?.Campus?.CampusName);
                         var pillClass = ev.EventStatus == EventStatus.Published ? "tk-pill-success"
                             : ev.EventStatus == EventStatus.Draft ? "tk-pill-warning"
                             : "tk-pill-danger";

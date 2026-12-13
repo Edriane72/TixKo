@@ -33,14 +33,39 @@ namespace TixKo.Controllers
                 .Include(a => a.Registrations)
                 .FirstOrDefaultAsync(a => a.UserId == user.Id);
 
+            var organizer = await _context.Organizers.AsNoTracking()
+                .FirstOrDefaultAsync(o => o.UserId == user.Id);
+
+            var recentPasses = attendee != null
+                ? await _context.Registrations.AsNoTracking()
+                    .Include(r => r.Event).ThenInclude(e => e!.Venue).ThenInclude(v => v!.Campus)
+                    .Include(r => r.Ticket)
+                    .Where(r => r.StudentNumber == attendee.StudentNumber && r.RegistrationStatus != RegistrationStatus.Cancelled)
+                    .OrderByDescending(r => r.RegistrationDate)
+                    .Take(3)
+                    .ToListAsync()
+                : new List<Registration>();
+
+            var hostedEvents = organizer != null
+                ? await _context.Events.AsNoTracking()
+                    .Include(e => e.Venue).ThenInclude(v => v!.Campus)
+                    .Include(e => e.Registrations)
+                    .Where(e => e.OrganizerId == organizer.OrganizerId)
+                    .OrderByDescending(e => e.StartDateTime)
+                    .ToListAsync()
+                : new List<Event>();
+
             return View(new ProfileViewModel
             {
                 Email = user.Email ?? string.Empty,
                 Attendee = attendee,
-                Organizer = await _context.Organizers.AsNoTracking().FirstOrDefaultAsync(o => o.UserId == user.Id),
+                Organizer = organizer,
                 Campuses = await _context.Campuses.AsNoTracking().OrderBy(c => c.CampusId).ToListAsync(),
                 ActivePasses = attendee?.Registrations.Count(r => r.RegistrationStatus != RegistrationStatus.Cancelled) ?? 0,
-                TotalPasses = attendee?.Registrations.Count ?? 0
+                TotalPasses = attendee?.Registrations.Count ?? 0,
+                RecentPasses = recentPasses,
+                HostedEvents = hostedEvents,
+                TotalHostedBookings = hostedEvents.Sum(e => e.Registrations.Count(r => r.RegistrationStatus != RegistrationStatus.Cancelled))
             });
         }
 

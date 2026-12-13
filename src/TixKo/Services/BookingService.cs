@@ -7,13 +7,13 @@ using TixKo.ViewModels.Booking;
 namespace TixKo.Services;
 
 public record BookingOperationResult(bool Succeeded, string Message, Ticket? Ticket = null);
+public record StudentWalletResult(string? StudentNumber, List<Ticket> AllTickets, List<Ticket> FilteredTickets);
 
 public interface IBookingService
 {
     Task<BookingOperationResult> BookAsync(string userId, BookTicketViewModel request, CancellationToken cancellationToken = default);
     Task<BookingOperationResult> CancelByStudentAsync(string userId, int ticketId, CancellationToken cancellationToken = default);
-    Task<BookingOperationResult> CancelByOrganizerAsync(int organizerId, int registrationId, CancellationToken cancellationToken = default);
-    Task<List<Ticket>> GetStudentTicketsAsync(string userId, string tab = "Upcoming", CancellationToken cancellationToken = default);
+    Task<StudentWalletResult> GetStudentWalletAsync(string userId, string tab = "Upcoming", CancellationToken cancellationToken = default);
     Task<Ticket?> GetStudentTicketDetailsAsync(string userId, int ticketId, CancellationToken cancellationToken = default);
 }
 
@@ -218,53 +218,18 @@ public class BookingService : IBookingService
             registration.Ticket);
     }
 
-    public async Task<BookingOperationResult> CancelByOrganizerAsync(
-        int organizerId,
-        int registrationId,
-        CancellationToken cancellationToken = default)
-    {
-        await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-
-        var registration = await _context.Registrations
-            .Include(r => r.Event)
-            .Include(r => r.Ticket)
-            .Include(r => r.EventSeat)
-            .Include(r => r.OrderItem).ThenInclude(i => i!.Order)
-            .FirstOrDefaultAsync(r =>
-                r.RegistrationId == registrationId &&
-                r.Event != null &&
-                r.Event.OrganizerId == organizerId, cancellationToken);
-
-        if (registration == null)
-        {
-            return new BookingOperationResult(false, "Booking record not found under your events.");
-        }
-
-        if (registration.Ticket?.TicketStatus == TicketStatus.Used)
-        {
-            return new BookingOperationResult(false, "Checked-in passengers cannot be cancelled.");
-        }
-
-        if (registration.RegistrationStatus == RegistrationStatus.Cancelled)
-        {
-            return new BookingOperationResult(false, "This booking is already cancelled.");
-        }
-
-        Booking.Release(registration);
-        await _context.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-
-        return new BookingOperationResult(
-            true,
-            $"Reservation {registration.Ticket?.TicketCode ?? $"#{registrationId}"} has been cancelled and the seat was released.");
-    }
-
-    public async Task<List<Ticket>> GetStudentTicketsAsync(
+    public async Task<StudentWalletResult> GetStudentWalletAsync(
         string userId,
         string tab = "Upcoming",
         CancellationToken cancellationToken = default)
     {
         var today = DateTime.Today;
+
+        var studentNumber = await _context.Attendees
+            .AsNoTracking()
+            .Where(a => a.UserId == userId)
+            .Select(a => a.StudentNumber)
+            .FirstOrDefaultAsync(cancellationToken);
 
         var tickets = await _context.Tickets
             .AsNoTracking()
@@ -276,7 +241,7 @@ public class BookingService : IBookingService
             .OrderByDescending(t => t.IssuedAt)
             .ToListAsync(cancellationToken);
 
-        return tab switch
+        var filtered = tab switch
         {
             "Cancelled" => tickets.Where(t => t.TicketStatus == TicketStatus.Cancelled).ToList(),
             "Past" => tickets.Where(t =>
@@ -286,6 +251,8 @@ public class BookingService : IBookingService
                 t.TicketStatus != TicketStatus.Cancelled &&
                 t.Registration!.Event!.StartDateTime.Date >= today).ToList()
         };
+
+        return new StudentWalletResult(studentNumber, tickets, filtered);
     }
 
     public async Task<Ticket?> GetStudentTicketDetailsAsync(
@@ -308,15 +275,16 @@ public class BookingService : IBookingService
 
     private async Task<string> GenerateUniqueReferenceCodeAsync(CancellationToken cancellationToken)
     {
+        var year = DateTime.Now.Year;
         for (int attempt = 0; attempt < 10; attempt++)
         {
-            var code = $"TXK-{DateTime.UtcNow.Year}-{Random.Shared.Next(10000, 99999)}";
+            var code = $"TXK-{year}-{Random.Shared.Next(10000, 99999)}";
             if (!await _context.Orders.AnyAsync(o => o.OrderReferenceCode == code, cancellationToken))
             {
                 return code;
             }
         }
 
-        return $"TXK-{DateTime.UtcNow.Year}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
+        return $"TXK-{year}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
     }
 }

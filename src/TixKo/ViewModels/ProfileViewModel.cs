@@ -10,4 +10,7 @@ public class ProfileViewModel
     public List<Campus> Campuses { get; set; } = new();
     public int ActivePasses { get; set; }
     public int TotalPasses { get; set; }
+    public List<Registration> RecentPasses { get; set; } = new();
+    public List<Event> HostedEvents { get; set; } = new();
+    public int TotalHostedBookings { get; set; }
 }
