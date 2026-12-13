@@ -951,6 +951,73 @@ body.tk-body::before {
 }
 
 /* Responsive tweaks */
+.tk-line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.tk-express-stub {
+  background: rgba(245, 247, 250, 0.72);
+  border-radius: 0 1.15rem 1.15rem 0;
+  width: 300px;
+  flex-shrink: 0;
+}
+
+.tk-campus-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.28rem 0.72rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(199, 205, 216, 0.75);
+  color: var(--tk-ink);
+  font-family: var(--tk-font-mono);
+  font-size: 0.73rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: all 0.16s ease;
+}
+
+.tk-campus-chip:hover {
+  border-color: var(--tk-blue);
+  color: var(--tk-blue);
+  transform: translateY(-1px);
+}
+
+.tk-campus-chip.active {
+  background: var(--tk-blue);
+  border-color: var(--tk-blue);
+  color: #ffffff;
+}
+
+.tk-filter-bar {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: 1rem;
+  box-shadow: var(--tk-shadow-sm);
+}
+
+.tk-punch-stamp {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.tk-punch-stamp.empty {
+  background: var(--tk-surface-low);
+  border: 1.5px dashed var(--tk-outline-variant);
+  color: var(--tk-outline);
+}
+
 @media (max-width: 991.98px) {
   .tk-search-pill {
     max-width: 100%;
@@ -958,5 +1025,9 @@ body.tk-body::before {
   }
   .tk-perf-v {
     display: none;
+  }
+  .tk-express-stub {
+    width: 100%;
+    border-radius: 0 0 1.15rem 1.15rem;
   }
 }
