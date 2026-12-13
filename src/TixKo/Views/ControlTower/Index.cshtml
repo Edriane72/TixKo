@@ -1,172 +1,424 @@
-
 @model IEnumerable<TixKo.Models.Event>
 @{
-    ViewData["Title"] = "Organizer Control Tower";
+    ViewData["Title"] = "Event Control Tower";
     string manifestSearch = ViewBag.ManifestSearch ?? string.Empty;
-}
+    var events = Model.ToList();
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-        <h2 class="fw-bold mb-0">Organizer Control Tower</h2>
-        <small class="text-muted">Manage events, ticket tiers, and gate check-ins</small>
-    </div>
-    <a asp-action="CreateEvent" class="btn btn-danger">+ Create New Event</a>
-</div>
+    var publishedEvents = events.Where(e => e.EventStatus == EventStatus.Published).ToList();
+    var totalCapacity = publishedEvents.Sum(e => e.TicketTypes.Sum(t => t.QuantityTotal));
+    var totalActiveBookings = events.Sum(e => e.Registrations.Count(r => r.RegistrationStatus != RegistrationStatus.Cancelled));
+    var totalCheckedIn = events.Sum(e => e.Registrations.Count(r => r.Ticket?.TicketStatus == TicketStatus.Used));
+    var publishedBookings = publishedEvents.Sum(e => e.Registrations.Count(r => r.RegistrationStatus != RegistrationStatus.Cancelled));
+    var fillRate = totalCapacity > 0 ? Math.Min(100, (int)Math.Round(publishedBookings * 100.0 / totalCapacity)) : 0;
 
-<div class="row g-3 mb-4">
-    <div class="col-md-7">
-        <form method="get" asp-action="Index" class="input-group">
-            <input type="text" name="manifestSearch" value="@manifestSearch" class="form-control" placeholder="Filter attendee reference code or name in manifest..." />
-            <button type="submit" class="btn btn-dark">Filter Manifest</button>
-        </form>
-    </div>
+    var nextEvent = publishedEvents
+        .Where(e => e.StartDateTime >= DateTime.Today)
+        .OrderBy(e => e.StartDateTime)
+        .FirstOrDefault() ?? publishedEvents.FirstOrDefault();
 
-    <div class="col-md-5">
-        <form method="post" asp-action="QuickCheckIn" class="input-group">
-            @Html.AntiForgeryToken()
-            <input type="text" name="referenceCode" class="form-control font-monospace" placeholder="TXK-2026-XXXXX" required />
-            <button type="submit" class="btn btn-success">Gate Check-In</button>
-        </form>
-    </div>
-</div>
+    var allManifestRows = events
+        .SelectMany(ev => ev.Registrations
+            .Where(r => r.Ticket != null)
+            .Select(r => new { Event = ev, Registration = r }))
+        .OrderByDescending(x => x.Registration.RegistrationDate)
+        .ToList();
 
-@if (!Model.Any())
-{
-    <div class="alert alert-secondary">
-        You have not created any events yet. Click <strong>+ Create New Event</strong> to start.
-    </div>
-}
-else
-{
-    foreach (var ev in Model)
+    if (!string.IsNullOrWhiteSpace(manifestSearch))
     {
-        var orders = ev.Registrations.Where(r => r.Ticket != null);
-
-        if (!string.IsNullOrWhiteSpace(manifestSearch))
-        {
-            orders = orders.Where(o =>
-                o.Ticket!.TicketCode.Contains(manifestSearch, StringComparison.OrdinalIgnoreCase) ||
-                (o.Attendee != null && $"{o.Attendee.FirstName} {o.Attendee.LastName}".Contains(manifestSearch, StringComparison.OrdinalIgnoreCase)));
-        }
-
-        var checkedInCount = ev.Registrations.Count(r => r.Ticket?.TicketStatus == TicketStatus.Used);
-        var activeCount = ev.Registrations.Count(r => r.RegistrationStatus != RegistrationStatus.Cancelled);
-
-        <div class="card shadow-sm mb-4">
-            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
-                <div>
-                    <span class="badge bg-warning text-dark me-2">@ev.EventStatus</span>
-                    <strong>@ev.EventName</strong> (@ev.Venue?.Campus?.CampusName — @ev.StartDateTime.ToString("MMM dd, yyyy"))
-                    <span class="ms-2 badge bg-secondary">@checkedInCount / @activeCount Checked In</span>
-                </div>
-
-                <div class="d-flex gap-2">
-
-                    @* EDIT EVENT BUTTON *@
-                    @if (ev.EventStatus != EventStatus.Cancelled)
-                    {
-                        <a asp-action="EditEvent"
-                           asp-route-id="@ev.EventId"
-                           class="btn btn-sm btn-primary">
-                            Edit
-                        </a>
-                    }
-
-                    @* PUBLISH EVENT BUTTON *@
-                    @if (ev.EventStatus == EventStatus.Draft)
-                    {
-                        <form asp-action="Publish" asp-route-id="@ev.EventId" method="post">
-                            @Html.AntiForgeryToken()
-                            <button type="submit" class="btn btn-sm btn-success">
-                                Publish
-                            </button>
-                        </form>
-                    }
-
-                    @* CANCEL EVENT BUTTON *@
-                    @if (ev.EventStatus != EventStatus.Cancelled)
-                    {
-                        <form asp-action="CancelEvent"
-                              asp-route-id="@ev.EventId"
-                              method="post"
-                              onsubmit="return confirm('Cancel this event and all active student reservations?');">
-
-                            @Html.AntiForgeryToken()
-
-                            <button type="submit" class="btn btn-sm btn-outline-danger">
-                                Cancel Event
-                            </button>
-                        </form>
-                    }
-
-                </div>
-            </div>
-
-            <div class="card-body">
-                <h6>Ticket Tiers</h6>
-
-                <ul class="list-group list-group-flush mb-3">
-                    @foreach (var tt in ev.TicketTypes)
-                    {
-                        var count = ev.Registrations.Count(r =>
-                            r.OrderItem?.TicketTypeId == tt.TicketTypeId &&
-                            r.RegistrationStatus != RegistrationStatus.Cancelled);
-
-                        <li class="list-group-item d-flex justify-content-between">
-                            <span>
-                                <strong>@tt.TicketTier</strong>
-                                (@(tt.Price == 0 ? "Free" : $"₱{tt.Price:N2}"))
-                            </span>
-
-                            <span>@count / @tt.QuantityTotal booked</span>
-                        </li>
-                    }
-                </ul>
-
-                @* ATTENDEE MANIFEST *@
-                <h6>Attendee Manifest (@orders.Count())</h6>
-
-                <div class="table-responsive">
-                    <table class="table table-sm align-middle">
-                        <thead>
-                            <tr>
-                                <th>Ref Code</th>
-                                <th>Passenger</th>
-                                <th>Tier</th>
-                                <th>Status</th>
-                                <th>Gate Action</th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-                            @foreach (var o in orders)
-                            {
-                                <tr>
-                                    <td class="font-monospace">@o.Ticket!.TicketCode</td>
-                                    <td>@(o.Attendee == null ? o.StudentNumber : $"{o.Attendee.FirstName} {o.Attendee.LastName}")</td>
-                                    <td>@o.OrderItem?.TicketType?.TicketTier</td>
-                                    <td>@o.Ticket.TicketStatus</td>
-
-                                    <td>
-                                        @if (o.Ticket.TicketStatus == TicketStatus.Valid)
-                                        {
-                                            <form asp-action="CheckIn" method="post" class="d-inline">
-                                                @Html.AntiForgeryToken()
-
-                                                <input type="hidden" name="ticketId" value="@o.Ticket.TicketId" />
-
-                                                <button type="submit" class="btn btn-sm btn-success">
-                                                    Check In
-                                                </button>
-                                            </form>
-                                        }
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
+        allManifestRows = allManifestRows
+            .Where(x =>
+                x.Registration.Ticket!.TicketCode.Contains(manifestSearch, StringComparison.OrdinalIgnoreCase) ||
+                x.Event.EventName.Contains(manifestSearch, StringComparison.OrdinalIgnoreCase) ||
+                (x.Registration.Attendee != null &&
+                 $"{x.Registration.Attendee.FirstName} {x.Registration.Attendee.LastName}".Contains(manifestSearch, StringComparison.OrdinalIgnoreCase)) ||
+                x.Registration.StudentNumber.Contains(manifestSearch, StringComparison.OrdinalIgnoreCase))
+            .ToList();
     }
 }
+
+@functions {
+    private static (string Code, string DotClass, string LineClass) GetLineMeta(string? campusName)
+    {
+        var name = campusName?.Trim() ?? string.Empty;
+        if (name.Contains("Sta. Mesa", StringComparison.OrdinalIgnoreCase)) return ("M", "tk-dot-red", "tk-line-red");
+        if (name.Contains("CEA", StringComparison.OrdinalIgnoreCase)) return ("E", "tk-dot-blue", "tk-line-blue");
+        if (name.Contains("Quezon", StringComparison.OrdinalIgnoreCase)) return ("Q", "tk-dot-blue", "tk-line-blue");
+        if (name.Contains("Taguig", StringComparison.OrdinalIgnoreCase)) return ("T", "tk-dot-yellow", "tk-line-yellow");
+        if (name.Contains("San Juan", StringComparison.OrdinalIgnoreCase)) return ("S", "tk-dot-green", "tk-line-green");
+        if (name.Contains("COC", StringComparison.OrdinalIgnoreCase)) return ("C", "tk-dot-purple", "tk-line-purple");
+        if (name.Contains("Hasmin", StringComparison.OrdinalIgnoreCase)) return ("H", "tk-dot-teal", "tk-line-teal");
+        var code = string.IsNullOrEmpty(name) ? "P" : name[0].ToString().ToUpperInvariant();
+        return (code, "tk-dot-ink", "tk-line-ink");
+    }
+}
+
+<!-- =====================================================================
+     TOP HEADER
+     ===================================================================== -->
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-4">
+    <div>
+        <div class="tk-kicker mb-1">ORGANIZER DASHBOARD &bull; PUP STATION NETWORK</div>
+        <h1 class="tk-page-title mb-0" style="font-size: clamp(1.75rem, 2.8vw, 2.25rem);">
+            Event Control Tower
+        </h1>
+    </div>
+
+    <a asp-action="CreateEvent" class="tk-btn tk-btn-primary">
+        <i data-lucide="plus-circle" style="width:17px;height:17px;"></i>
+        Launch New Event
+    </a>
+</div>
+
+<!-- =====================================================================
+     4-COLUMN PERFORATED KPI STRIP
+     ===================================================================== -->
+<section class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+        <div class="tk-kpi-card">
+            <div class="tk-kpi-main">
+                <div class="small text-muted mb-1">Published Events</div>
+                <div class="fw-bold" style="font-size: 1.75rem; line-height: 1.15;">@publishedEvents.Count</div>
+            </div>
+            <div class="tk-perf-v d-block"></div>
+            <div class="tk-kpi-stub">
+                <span class="tk-dot tk-dot-green"></span>
+                <span class="tk-mono fw-semibold text-muted" style="font-size:0.68rem;">LIVE</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-xl-3">
+        <div class="tk-kpi-card">
+            <div class="tk-kpi-main">
+                <div class="small text-muted mb-1">Tickets Punched</div>
+                <div class="fw-bold" style="font-size: 1.75rem; line-height: 1.15;">@totalActiveBookings</div>
+            </div>
+            <div class="tk-perf-v d-block"></div>
+            <div class="tk-kpi-stub">
+                <span class="tk-dot tk-dot-blue"></span>
+                <span class="tk-mono fw-semibold" style="font-size:0.68rem;color:var(--tk-blue);">@totalCheckedIn IN</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-xl-3">
+        <div class="tk-kpi-card">
+            <div class="tk-kpi-main">
+                <div class="small text-muted mb-1">Venue Fill Rate</div>
+                <div class="fw-bold" style="font-size: 1.75rem; line-height: 1.15;">@fillRate%</div>
+            </div>
+            <div class="tk-perf-v d-block"></div>
+            <div class="tk-kpi-stub">
+                <span class="tk-dot tk-dot-red"></span>
+                <span class="tk-mono fw-semibold text-muted" style="font-size:0.66rem;">0 OVER</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-xl-3">
+        <div class="tk-kpi-card">
+            <div class="tk-kpi-main">
+                <div class="small text-muted mb-1">Next Boarding</div>
+                <div class="fw-bold text-truncate" style="font-size: 1.55rem; line-height: 1.2;">
+                    @(nextEvent != null ? nextEvent.StartDateTime.ToString("MMM dd") : "TBA")
+                </div>
+            </div>
+            <div class="tk-perf-v d-block"></div>
+            <div class="tk-kpi-stub">
+                <span class="tk-dot tk-dot-yellow"></span>
+                <span class="tk-mono fw-semibold text-muted text-truncate" style="font-size:0.66rem;max-width:66px;">
+                    @(nextEvent?.Venue?.Campus?.CampusName?.Split(' ').FirstOrDefault()?.ToUpperInvariant() ?? "NONE")
+                </span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- =====================================================================
+     ACTIVE EVENT PLATFORMS GRID
+     ===================================================================== -->
+<section class="mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="tk-section-title">Active Event Platforms</h2>
+        <span class="tk-kicker-muted">MANAGE TIERS &amp; STATUS</span>
+    </div>
+
+    @if (!events.Any())
+    {
+        <div class="tk-card p-5 text-center">
+            <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3"
+                 style="width:56px;height:56px;background:var(--tk-blue-container);color:var(--tk-blue);">
+                <i data-lucide="radio-tower" style="width:26px;height:26px;"></i>
+            </div>
+            <h5 class="fw-bold mb-1">No event platforms launched yet</h5>
+            <p class="text-muted small mb-3">
+                Create your first campus event, configure seat caps, and publish it directly to the PUP Departure Board.
+            </p>
+            <a asp-action="CreateEvent" class="tk-btn tk-btn-primary tk-btn-sm">
+                <i data-lucide="plus-circle" style="width:15px;height:15px;"></i>
+                Launch New Event
+            </a>
+        </div>
+    }
+    else
+    {
+        <div class="row g-4">
+            @foreach (var ev in events)
+            {
+                var line = GetLineMeta(ev.Venue?.Campus?.CampusName);
+                var evCapacity = ev.TicketTypes.Sum(t => t.QuantityTotal);
+                var evActive = ev.Registrations.Count(r => r.RegistrationStatus != RegistrationStatus.Cancelled);
+                var evRemaining = Math.Max(0, evCapacity - evActive);
+                var evFillPct = evCapacity > 0 ? Math.Min(100, (int)Math.Round(evActive * 100.0 / evCapacity)) : 0;
+                var statusDot = ev.EventStatus == EventStatus.Draft ? "tk-dot-yellow"
+                    : ev.EventStatus == EventStatus.Cancelled ? "tk-dot-ink"
+                    : line.DotClass;
+
+                <div class="col-md-6 col-xl-4">
+                    <article class="tk-folder h-100">
+                        <div class="tk-folder-head">
+                            <span class="tk-folder-tab">
+                                <span class="tk-dot @statusDot"></span>
+                                @ev.EventStatus.ToString().ToUpperInvariant() &bull; @line.Code
+                            </span>
+                        </div>
+
+                        <div class="tk-folder-body tk-card-hover overflow-hidden d-flex flex-column h-100">
+                            <div class="p-3 flex-grow-1">
+                                <div class="d-flex align-items-center gap-3 mb-3">
+                                    <div class="tk-event-thumb-mini">
+                                        <i data-lucide="ticket" style="width:20px;height:20px;"></i>
+                                    </div>
+                                    <div class="min-w-0 flex-grow-1">
+                                        <div class="tk-mono fw-semibold" style="font-size: 0.78rem; color: var(--tk-blue);">
+                                            @evActive / @evCapacity
+                                        </div>
+                                        <h3 class="fw-bold text-truncate mb-0" style="font-size: 1rem;" title="@ev.EventName">
+                                            @ev.EventName
+                                        </h3>
+                                        <div class="small text-muted text-truncate">
+                                            @ev.StartDateTime.ToString("MMM dd") &bull; @(ev.Venue?.VenueName ?? ev.Venue?.Campus?.CampusName ?? "PUP Venue")
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="tk-capacity-track mb-3" style="height: 7px;">
+                                    <div class="tk-capacity-fill" style="width: @evFillPct%;"></div>
+                                </div>
+
+                                <!-- Compact Tier Chips -->
+                                <div class="d-flex flex-wrap gap-1">
+                                    @foreach (var tt in ev.TicketTypes)
+                                    {
+                                        var ttBooked = ev.Registrations.Count(r =>
+                                            r.OrderItem?.TicketTypeId == tt.TicketTypeId &&
+                                            r.RegistrationStatus != RegistrationStatus.Cancelled);
+                                        <span class="tk-pill tk-pill-muted" style="font-size: 0.68rem;">
+                                            @tt.TicketTier (@ttBooked/@tt.QuantityTotal)
+                                        </span>
+                                    }
+                                </div>
+                            </div>
+
+                            <div class="tk-perf-h"></div>
+
+                            <div class="px-3 py-2 d-flex justify-content-between align-items-center gap-2"
+                                 style="background: rgba(245, 247, 250, 0.65);">
+                                <span class="tk-mono small fw-semibold text-muted" style="font-size: 0.74rem;">
+                                    @if (ev.EventStatus == EventStatus.Draft)
+                                    {
+                                        <span>READY</span>
+                                    }
+                                    else if (ev.EventStatus == EventStatus.Cancelled)
+                                    {
+                                        <span>CANCELLED</span>
+                                    }
+                                    else
+                                    {
+                                        <span>@evRemaining LEFT</span>
+                                    }
+                                </span>
+
+                                <div class="d-flex align-items-center gap-2">
+                                    @if (ev.EventStatus == EventStatus.Draft)
+                                    {
+                                        <a asp-action="EditEvent"
+                                           asp-route-id="@ev.EventId"
+                                           class="tk-btn tk-btn-white tk-btn-sm">
+                                            Edit
+                                        </a>
+                                        <form asp-action="Publish" asp-route-id="@ev.EventId" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="tk-btn tk-btn-success tk-btn-sm">
+                                                Publish
+                                            </button>
+                                        </form>
+                                    }
+                                    else if (ev.EventStatus == EventStatus.Published)
+                                    {
+                                        <a asp-action="EditEvent"
+                                           asp-route-id="@ev.EventId"
+                                           class="tk-btn tk-btn-white tk-btn-sm">
+                                            Edit Tiers
+                                        </a>
+                                        <form asp-action="CancelEvent"
+                                              asp-route-id="@ev.EventId"
+                                              method="post"
+                                              class="d-inline"
+                                              onsubmit="return confirm('Cancel @ev.EventName and release all active student reservations?');">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="tk-btn tk-btn-soft-danger tk-btn-sm">
+                                                Cancel
+                                            </button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <span class="tk-pill tk-pill-muted">Archived</span>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+            }
+        </div>
+    }
+</section>
+
+<!-- =====================================================================
+     ATTENDEE MANIFEST & QUICK GATE CHECK-IN
+     ===================================================================== -->
+<section>
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-3">
+        <div class="d-flex align-items-center gap-2">
+            <h2 class="tk-section-title">Attendee Manifest</h2>
+            <span class="tk-pill tk-pill-primary">@allManifestRows.Count PASSENGERS</span>
+        </div>
+
+        <div class="d-flex flex-column flex-sm-row gap-2">
+            <!-- Filter Manifest -->
+            <form method="get" asp-action="Index" class="d-flex align-items-center gap-2">
+                <div class="tk-input-icon-wrap">
+                    <i data-lucide="search" class="tk-input-icon"></i>
+                    <input type="text"
+                           name="manifestSearch"
+                           value="@manifestSearch"
+                           class="tk-input py-2"
+                           style="min-width: 220px;"
+                           placeholder="Search manifest..."
+                           aria-label="Search attendee manifest" />
+                </div>
+                <button type="submit" class="tk-btn tk-btn-white tk-btn-sm py-2">Filter</button>
+                @if (!string.IsNullOrWhiteSpace(manifestSearch))
+                {
+                    <a asp-action="Index" class="small fw-semibold text-decoration-none" style="color: var(--tk-red);">Clear</a>
+                }
+            </form>
+
+            <!-- Quick Gate Check-In -->
+            <form method="post" asp-action="QuickCheckIn" class="d-flex align-items-center gap-2">
+                @Html.AntiForgeryToken()
+                <input type="text"
+                       name="referenceCode"
+                       class="tk-input tk-mono py-2"
+                       style="width: 175px;"
+                       placeholder="TXK-2026-XXXXX"
+                       aria-label="Quick check-in reference code"
+                       required />
+                <button type="submit" class="tk-btn tk-btn-success tk-btn-sm py-2 text-nowrap">
+                    <i data-lucide="scan-line" style="width:15px;height:15px;"></i>
+                    Gate Check-In
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="tk-card overflow-hidden">
+        @if (!allManifestRows.Any())
+        {
+            <div class="p-5 text-center text-muted small">
+                @(string.IsNullOrWhiteSpace(manifestSearch)
+                    ? "No student bookings recorded yet across your events."
+                    : $"No boarding passes matched \"{manifestSearch}\".")
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table tk-manifest-table">
+                    <thead>
+                        <tr>
+                            <th>Reference Code</th>
+                            <th>Student</th>
+                            <th>Event &amp; Branch Line</th>
+                            <th>Ticket Tier</th>
+                            <th class="text-end">Gate Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in allManifestRows)
+                        {
+                            var ev = row.Event;
+                            var reg = row.Registration;
+                            var ticket = reg.Ticket!;
+                            var line = GetLineMeta(ev.Venue?.Campus?.CampusName);
+                            var studentName = reg.Attendee == null
+                                ? reg.StudentNumber
+                                : $"{reg.Attendee.FirstName} {reg.Attendee.LastName}";
+
+                            <tr>
+                                <td>
+                                    <span class="tk-mono fw-bold" style="color: var(--tk-blue);">
+                                        @ticket.TicketCode
+                                    </span>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold text-dark">@studentName</div>
+                                    <div class="tk-mono small text-muted" style="font-size: 0.72rem;">@reg.StudentNumber</div>
+                                </td>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="tk-line-circle tk-line-circle-sm @line.LineClass">@line.Code</span>
+                                        <div class="min-w-0">
+                                            <div class="fw-semibold text-dark text-truncate" style="max-width: 240px;">@ev.EventName</div>
+                                            <div class="small text-muted">@(ev.Venue?.Campus?.CampusName ?? "PUP")</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="tk-pill tk-pill-muted">
+                                        @(reg.OrderItem?.TicketType?.TicketTier ?? "General")
+                                    </span>
+                                </td>
+                                <td class="text-end">
+                                    @if (ticket.TicketStatus == TicketStatus.Valid)
+                                    {
+                                        <form asp-action="CheckIn" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="ticketId" value="@ticket.TicketId" />
+                                            <button type="submit" class="tk-btn tk-btn-soft-primary tk-btn-sm">
+                                                Check In
+                                            </button>
+                                        </form>
+                                    }
+                                    else if (ticket.TicketStatus == TicketStatus.Used)
+                                    {
+                                        <span class="tk-pill tk-pill-success">
+                                            <i data-lucide="check" style="width:13px;height:13px;"></i>
+                                            Checked In
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="tk-pill tk-pill-danger">Cancelled</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</section>
