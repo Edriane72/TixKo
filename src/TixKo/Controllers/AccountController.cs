@@ -1,206 +1,210 @@
-//using Microsoft.AspNetCore.Authorization;
-//using Microsoft.AspNetCore.Identity;
-//using Microsoft.AspNetCore.Mvc;
-//using TixKo.Data;
-//using TixKo.Models;
-//using TixKo.ViewModels.Auth;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using TixKo.Data;
+using TixKo.Models;
 
-//namespace TixKo.Controllers;
+namespace TixKo.Controllers
+{
+    public class AccountController : Controller
+    {
+        private readonly UserManager<ApplicationUser> _userManager;
+        private readonly SignInManager<ApplicationUser> _signInManager;
+        private readonly ApplicationDbContext _context;
 
-//public class AccountController : Controller
-//{
-//    private readonly UserManager<ApplicationUser> _userManager;
-//    private readonly SignInManager<ApplicationUser> _signInManager;
-//    private readonly RoleManager<IdentityRole> _roleManager;
+        public AccountController(
+            UserManager<ApplicationUser> userManager,
+            SignInManager<ApplicationUser> signInManager,
+            ApplicationDbContext context)
+        {
+            _userManager = userManager;
+            _signInManager = signInManager;
+            _context = context;
+        }
 
-//    public AccountController(
-//        UserManager<ApplicationUser> userManager,
-//        SignInManager<ApplicationUser> signInManager,
-//        RoleManager<IdentityRole> roleManager)
-//    {
-//        _userManager = userManager;
-//        _signInManager = signInManager;
-//        _roleManager = roleManager;
-//    }
+        [HttpGet]
+        public async Task<IActionResult> StationGate(string? returnUrl = null)
+        {
+            ViewBag.ReturnUrl = returnUrl;
+            return await GateViewAsync();
+        }
 
-//    [HttpGet]
-//    [AllowAnonymous]
-//    public IActionResult Register(string? returnUrl = null)
-//    {
-//        if (User.Identity?.IsAuthenticated == true)
-//        {
-//            return RedirectToAction("Index", "Home");
-//        }
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Login(string email, string passcode, string? returnUrl = null)
+        {
+            ViewBag.ReturnUrl = returnUrl;
 
-//        ViewData["ReturnUrl"] = returnUrl;
-//        return View(new RegisterViewModel());
-//    }
+            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(passcode))
+            {
+                return await GateErrorAsync("Email and passcode are required.");
+            }
 
-//    [HttpPost]
-//    [AllowAnonymous]
-//    [ValidateAntiForgeryToken]
-//    public async Task<IActionResult> Register(RegisterViewModel model, string? returnUrl = null)
-//    {
-//        ViewData["ReturnUrl"] = returnUrl;
+            var normalizedEmail = email.Trim();
+            ViewBag.Email = normalizedEmail;
 
-//        if (!RoleSeeder.AllRoles.Contains(model.Role))
-//        {
-//            ModelState.AddModelError(nameof(model.Role), "Please select a valid role (Student or Organizer).");
-//        }
+            var user = await _userManager.FindByEmailAsync(normalizedEmail);
+            if (user == null)
+            {
+                return await GateErrorAsync("Invalid credentials.");
+            }
 
-//        if (model.Role == RoleSeeder.OrganizerRole && string.IsNullOrWhiteSpace(model.OrganizationName))
-//        {
-//            ModelState.AddModelError(nameof(model.OrganizationName), "Organization or department name is required for Organizer accounts.");
-//        }
+            var result = await _signInManager.PasswordSignInAsync(
+                user.UserName ?? normalizedEmail,
+                passcode,
+                isPersistent: false,
+                lockoutOnFailure: false);
 
-//        if (!ModelState.IsValid)
-//        {
-//            return View(model);
-//        }
+            if (!result.Succeeded)
+            {
+                return await GateErrorAsync("Invalid credentials.");
+            }
 
-//        if (!await _roleManager.RoleExistsAsync(model.Role))
-//        {
-//            await _roleManager.CreateAsync(new IdentityRole(model.Role));
-//        }
+            if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
+            {
+                return Redirect(returnUrl);
+            }
 
-//        var normalizedEmail = model.Email.Trim().ToLowerInvariant();
-//        var userRole = model.Role == RoleSeeder.OrganizerRole ? UserRole.Organizer : UserRole.Student;
+            return await _userManager.IsInRoleAsync(user, "Organizer")
+                ? RedirectToAction("Index", "ControlTower")
+                : RedirectToAction("Index", "Events");
+        }
 
-//        var user = new ApplicationUser
-//        {
-//            UserName = normalizedEmail,
-//            Email = normalizedEmail,
-//            FullName = model.FullName.Trim(),
-//            Role = userRole,
-//            HomeCampusBranch = model.CampusBranch.Trim(),
-//            AccessibleCampusLines = model.CampusBranch.Trim(),
-//            StudentNumber = userRole == UserRole.Student ? model.StudentNumber?.Trim() : null,
-//            CollegeOrProgram = userRole == UserRole.Organizer
-//                ? model.OrganizationName?.Trim()
-//                : model.CollegeOrDepartment?.Trim()
-//        };
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Register(
+            string email,
+            string passcode,
+            string role,
+            int campusId,
+            string? firstName,
+            string? middleName,
+            string? lastName,
+            string? studentNumber,
+            string? program,
+            int yearLevel,
+            string? block,
+            string? organizerName,
+            string? college)
+        {
+            var isOrganizer = role == "Organizer";
 
-//        var createResult = await _userManager.CreateAsync(user, model.Password);
-//        if (!createResult.Succeeded)
-//        {
-//            foreach (var error in createResult.Errors)
-//            {
-//                ModelState.AddModelError(string.Empty, error.Description);
-//            }
-//            return View(model);
-//        }
+            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(passcode))
+            {
+                return await GateErrorAsync("Email and passcode are required.");
+            }
 
-//        var roleResult = await _userManager.AddToRoleAsync(user, model.Role);
-//        if (!roleResult.Succeeded)
-//        {
-//            foreach (var error in roleResult.Errors)
-//            {
-//                ModelState.AddModelError(string.Empty, error.Description);
-//            }
-//            return View(model);
-//        }
+            if (!await _context.Campuses.AnyAsync(c => c.CampusId == campusId))
+            {
+                return await GateErrorAsync("Select a campus.");
+            }
 
-//        await _signInManager.SignInAsync(user, isPersistent: false);
+            if (isOrganizer)
+            {
+                if (string.IsNullOrWhiteSpace(organizerName) || string.IsNullOrWhiteSpace(college))
+                {
+                    return await GateErrorAsync("Organization name and college are required for organizers.");
+                }
+            }
+            else
+            {
+                if (string.IsNullOrWhiteSpace(firstName) || string.IsNullOrWhiteSpace(lastName) ||
+                    string.IsNullOrWhiteSpace(studentNumber) || string.IsNullOrWhiteSpace(program) ||
+                    string.IsNullOrWhiteSpace(block) || yearLevel < 1)
+                {
+                    return await GateErrorAsync("Name, student number, program, year level and block are required for students.");
+                }
 
-//        if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
-//        {
-//            return Redirect(returnUrl);
-//        }
+                var number = studentNumber.Trim();
+                if (number.Length > 20 || await _context.Attendees.AnyAsync(a => a.StudentNumber == number))
+                {
+                    return await GateErrorAsync("That student number is invalid or already registered.");
+                }
+            }
 
-//        return RedirectByRole(model.Role);
-//    }
+            var normalizedEmail = email.Trim().ToLowerInvariant();
+            ViewBag.Email = normalizedEmail;
 
-//    [HttpGet]
-//    [AllowAnonymous]
-//    public IActionResult Login(string? returnUrl = null)
-//    {
-//        if (User.Identity?.IsAuthenticated == true)
-//        {
-//            return RedirectToAction("Index", "Home");
-//        }
+            if (await _userManager.FindByEmailAsync(normalizedEmail) != null)
+            {
+                return await GateErrorAsync("Invalid credentials.");
+            }
 
-//        ViewData["ReturnUrl"] = returnUrl;
-//        return View(new LoginViewModel());
-//    }
+            // The login and its profile row are saved together or not at all.
+            await using var transaction = await _context.Database.BeginTransactionAsync();
 
-//    [HttpPost]
-//    [AllowAnonymous]
-//    [ValidateAntiForgeryToken]
-//    public async Task<IActionResult> Login(LoginViewModel model, string? returnUrl = null)
-//    {
-//        ViewData["ReturnUrl"] = returnUrl;
+            var user = new ApplicationUser { UserName = normalizedEmail, Email = normalizedEmail };
+            var createResult = await _userManager.CreateAsync(user, passcode);
 
-//        if (!ModelState.IsValid)
-//        {
-//            return View(model);
-//        }
+            if (!createResult.Succeeded)
+            {
+                foreach (var error in createResult.Errors)
+                {
+                    ModelState.AddModelError(string.Empty, error.Description);
+                }
 
-//        var user = await _userManager.FindByEmailAsync(model.Email.Trim());
-//        if (user is null)
-//        {
-//            ModelState.AddModelError(string.Empty, "Invalid credentials. Please check your email and password.");
-//            return View(model);
-//        }
+                return await GateViewAsync();
+            }
 
-//        var signInResult = await _signInManager.PasswordSignInAsync(
-//            user,
-//            model.Password,
-//            isPersistent: model.RememberMe,
-//            lockoutOnFailure: false);
+            await _userManager.AddToRoleAsync(user, isOrganizer ? "Organizer" : "Student");
 
-//        if (!signInResult.Succeeded)
-//        {
-//            ModelState.AddModelError(string.Empty, "Invalid credentials. Please check your email and password.");
-//            return View(model);
-//        }
+            if (isOrganizer)
+            {
+                _context.Organizers.Add(new Organizer
+                {
+                    UserId = user.Id,
+                    OrganizerName = organizerName!.Trim(),
+                    College = college!.Trim(),
+                    CampusId = campusId
+                });
+            }
+            else
+            {
+                _context.Attendees.Add(new Attendee
+                {
+                    StudentNumber = studentNumber!.Trim(),
+                    UserId = user.Id,
+                    CampusId = campusId,
+                    FirstName = firstName!.Trim(),
+                    MiddleName = middleName?.Trim(),
+                    LastName = lastName!.Trim(),
+                    PupEmail = normalizedEmail,
+                    Program = program!.Trim(),
+                    YearLevel = yearLevel,
+                    Block = block!.Trim()
+                });
+            }
 
-//        if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
-//        {
-//            return Redirect(returnUrl);
-//        }
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+            await _signInManager.SignInAsync(user, isPersistent: false);
 
-//        var roles = await _userManager.GetRolesAsync(user);
-//        if (roles.Count == 0)
-//        {
-//            var expectedRole = user.Role.ToString();
-//            if (!await _roleManager.RoleExistsAsync(expectedRole))
-//            {
-//                await _roleManager.CreateAsync(new IdentityRole(expectedRole));
-//            }
+            TempData["Success"] = $"Welcome aboard TixKo, {(isOrganizer ? organizerName : firstName)}!";
 
-//            await _userManager.AddToRoleAsync(user, expectedRole);
-//            await _signInManager.RefreshSignInAsync(user);
-//            roles = [expectedRole];
-//        }
+            return isOrganizer
+                ? RedirectToAction("Index", "ControlTower")
+                : RedirectToAction("Index", "Events");
+        }
 
-//        var primaryRole = roles.First();
-//        return RedirectByRole(primaryRole);
-//    }
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Logout()
+        {
+            await _signInManager.SignOutAsync();
+            TempData["Success"] = "You have exited the station gate.";
+            return RedirectToAction("StationGate");
+        }
 
-//    [HttpPost]
-//    [Authorize]
-//    [ValidateAntiForgeryToken]
-//    public async Task<IActionResult> Logout()
-//    {
-//        await _signInManager.SignOutAsync();
-//        return RedirectToAction("Index", "Home");
-//    }
+        private async Task<IActionResult> GateViewAsync()
+        {
+            ViewBag.Campuses = await _context.Campuses.AsNoTracking().OrderBy(c => c.CampusId).ToListAsync();
+            return View("StationGate");
+        }
 
-//    [HttpGet]
-//    [AllowAnonymous]
-//    public IActionResult AccessDenied(string? returnUrl = null)
-//    {
-//        ViewData["ReturnUrl"] = returnUrl;
-//        return View();
-//    }
-
-//    private IActionResult RedirectByRole(string role)
-//    {
-//        if (role == RoleSeeder.OrganizerRole)
-//        {
-//            return RedirectToAction("Dashboard", "Organizer");
-//        }
-
-//        return RedirectToAction("BrowseEvents", "Student");
-//    }
-//}
+        private Task<IActionResult> GateErrorAsync(string message)
+        {
+            ModelState.AddModelError(string.Empty, message);
+            return GateViewAsync();
+        }
+    }
+}

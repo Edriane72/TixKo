@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using TixKo.Data;
 
 namespace TixKo.ViewModels.Auth;
 
@@ -17,7 +16,7 @@ public class RegisterViewModel
 
     [Required(ErrorMessage = "Please select your account role.")]
     [Display(Name = "Account Type")]
-    public string Role { get; set; } = RoleSeeder.StudentRole;
+    public string Role { get; set; } = "Student";
 
     [Required(ErrorMessage = "PUP Campus / Branch is required.")]
     [StringLength(100)]

@@ -1,160 +1,209 @@
-//using Microsoft.AspNetCore.Authorization;
-//using Microsoft.AspNetCore.Mvc;
-//using Microsoft.EntityFrameworkCore;
-//using System.Security.Claims;
-//using TixKo.Data;
-//using TixKo.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using System.Data;
+using System.Security.Claims;
+using TixKo.Data;
+using TixKo.Models;
+using TixKo.Services;
 
-//namespace TixKo.Controllers
-//{
-//    [Authorize(Roles = "Student")]
-//    public class TicketsController : Controller
-//    {
-//        private readonly ApplicationDbContext _context;
+namespace TixKo.Controllers
+{
+    [Authorize]
+    public class TicketsController : Controller
+    {
+        private readonly ApplicationDbContext _context;
 
-//        public TicketsController(ApplicationDbContext context)
-//        {
-//            _context = context;
-//        }
+        public TicketsController(ApplicationDbContext context)
+        {
+            _context = context;
+        }
 
-//        // GET: /Tickets/MyTickets
-//        [HttpGet]
-//        public async Task<IActionResult> MyTickets(string tab = "Upcoming")
-//        {
-//            var userId = GetCurrentUserId();
-//            var now = DateTime.Now;
+        [HttpGet]
+        public async Task<IActionResult> MyTickets(string tab = "Upcoming")
+        {
+            var userId = GetCurrentUserId();
+            var today = DateTime.Today;
 
-//            var tickets = await _context.TicketOrders
-//                .Include(t => t.Event)
-//                .Include(t => t.TicketType)
-//                .Where(t => t.StudentId == userId)
-//                .OrderByDescending(t => t.ReservedAt)
-//                .ToListAsync();
+            var tickets = await _context.Tickets
+                .AsNoTracking()
+                .Include(t => t.CheckIns)
+                .Include(t => t.Registration).ThenInclude(r => r!.Event).ThenInclude(e => e!.Venue).ThenInclude(v => v!.Campus)
+                .Include(t => t.Registration).ThenInclude(r => r!.OrderItem).ThenInclude(i => i!.TicketType)
+                .Where(t => t.Registration!.Attendee!.UserId == userId)
+                .OrderByDescending(t => t.IssuedAt)
+                .ToListAsync();
 
-//            var filtered = tab switch
-//            {
-//                "Cancelled" => tickets.Where(t => t.Status == TicketOrderStatus.Cancelled).ToList(),
-//                "Past" => tickets.Where(t => t.Status != TicketOrderStatus.Cancelled && t.Event != null && t.Event.EventDate < now).ToList(),
-//                _ => tickets.Where(t => t.Status != TicketOrderStatus.Cancelled && (t.Event == null || t.Event.EventDate >= now)).ToList()
-//            };
+            var filtered = tab switch
+            {
+                "Cancelled" => tickets.Where(t => t.TicketStatus == TicketStatus.Cancelled).ToList(),
+                "Past" => tickets.Where(t => t.TicketStatus != TicketStatus.Cancelled && t.Registration!.Event!.StartDateTime.Date < today).ToList(),
+                _ => tickets.Where(t => t.TicketStatus != TicketStatus.Cancelled && t.Registration!.Event!.StartDateTime.Date >= today).ToList()
+            };
 
-//            ViewBag.ActiveTab = tab;
-//            return View(filtered);
-//        }
+            ViewBag.ActiveTab = tab;
+            return View(filtered);
+        }
 
-//        // POST: /Tickets/Book
-//        [HttpPost]
-//        [ValidateAntiForgeryToken]
-//        public async Task<IActionResult> Book(int eventId, int ticketTypeId)
-//        {
-//            var userId = GetCurrentUserId();
-//            if (string.IsNullOrEmpty(userId))
-//            {
-//                return Challenge();
-//            }
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Book(int eventId, int ticketTypeId)
+        {
+            var userId = GetCurrentUserId();
 
-//            using var transaction = await _context.Database.BeginTransactionAsync();
+            await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
 
-//            var ev = await _context.Events
-//                .Include(e => e.TicketTypes)
-//                .FirstOrDefaultAsync(e => e.EventId == eventId && e.Status == EventStatus.Published);
+            var attendee = await _context.Attendees.FirstOrDefaultAsync(a => a.UserId == userId);
+            if (attendee == null)
+            {
+                return Fail(eventId, "Only student accounts can book a boarding pass.");
+            }
 
-//            if (ev == null)
-//            {
-//                return NotFound("Event not found or not published.");
-//            }
+            var ev = await _context.Events
+                .Include(e => e.TicketTypes)
+                .FirstOrDefaultAsync(e => e.EventId == eventId && e.EventStatus == EventStatus.Published);
 
-//            var ticketType = ev.TicketTypes.FirstOrDefault(tt => tt.TicketTypeId == ticketTypeId);
-//            if (ticketType == null)
-//            {
-//                return BadRequest("Invalid ticket type.");
-//            }
+            if (ev == null)
+            {
+                TempData["Error"] = "Event not found or is no longer published.";
+                return RedirectToAction("Index", "Events");
+            }
 
-//            var alreadyBooked = await _context.TicketOrders.AnyAsync(t =>
-//                t.EventId == eventId &&
-//                t.StudentId == userId &&
-//                t.Status != TicketOrderStatus.Cancelled);
+            if (DateTime.Now > ev.RegistrationDeadline)
+            {
+                return Fail(eventId, "Registration for this event has closed.");
+            }
 
-//            if (alreadyBooked)
-//            {
-//                TempData["Error"] = "You already have an active ticket for this event.";
-//                return RedirectToAction("Details", "Events", new { id = eventId });
-//            }
+            var tier = ev.TicketTypes.FirstOrDefault(t => t.TicketTypeId == ticketTypeId);
+            if (tier == null)
+            {
+                return Fail(eventId, "Selected ticket tier is invalid.");
+            }
 
-//            var activeBookingsCount = await _context.TicketOrders.CountAsync(t =>
-//                t.TicketTypeId == ticketTypeId &&
-//                t.Status != TicketOrderStatus.Cancelled);
+            var alreadyBooked = await _context.Registrations.AnyAsync(r =>
+                r.EventId == eventId &&
+                r.StudentNumber == attendee.StudentNumber &&
+                r.RegistrationStatus != RegistrationStatus.Cancelled);
 
-//            if (activeBookingsCount >= ticketType.SeatCapacity)
-//            {
-//                TempData["Error"] = "No seats remaining for this ticket type.";
-//                return RedirectToAction("Details", "Events", new { id = eventId });
-//            }
+            if (alreadyBooked)
+            {
+                return Fail(eventId, "You already have an active boarding pass for this event.");
+            }
 
-//            var referenceCode = await GenerateUniqueReferenceCodeAsync();
+            var booked = await _context.Registrations.CountAsync(r =>
+                r.OrderItem!.TicketTypeId == ticketTypeId &&
+                r.RegistrationStatus != RegistrationStatus.Cancelled);
 
-//            var order = new TicketOrder
-//            {
-//                EventId = eventId,
-//                TicketTypeId = ticketTypeId,
-//                StudentId = userId,
-//                ReferenceCode = referenceCode,
-//                Status = TicketOrderStatus.Confirmed,
-//                ReservedAt = DateTime.Now
-//            };
+            var seat = await _context.EventSeats.FirstOrDefaultAsync(s =>
+                s.TicketTypeId == ticketTypeId &&
+                s.AvailabilityStatus == SeatAvailability.Available);
 
-//            _context.TicketOrders.Add(order);
-//            await _context.SaveChangesAsync();
-//            await transaction.CommitAsync();
+            if (booked >= tier.QuantityTotal || seat == null)
+            {
+                return Fail(eventId, "No seats remaining for this ticket tier.");
+            }
 
-//            TempData["Success"] = $"Ticket confirmed! Reference Code: {order.ReferenceCode}";
-//            return RedirectToAction(nameof(MyTickets));
-//        }
+            var code = await GenerateUniqueReferenceCodeAsync();
 
-//        // POST: /Tickets/Cancel/5
-//        [HttpPost]
-//        [ValidateAntiForgeryToken]
-//        public async Task<IActionResult> Cancel(int id)
-//        {
-//            var userId = GetCurrentUserId();
+            // Paid tiers are confirmed immediately (payment is not collected in the app yet).
+            var order = new Order
+            {
+                StudentNumber = attendee.StudentNumber,
+                EventId = eventId,
+                OrderReferenceCode = code,
+                OrderAmount = tier.Price,
+                PaymentDueAt = DateTime.UtcNow,
+                OrderStatus = OrderStatus.Confirmed
+            };
 
-//            var order = await _context.TicketOrders
-//                .FirstOrDefaultAsync(t => t.TicketOrderId == id && t.StudentId == userId);
+            var item = new OrderItem { Order = order, TicketTypeId = ticketTypeId, Quantity = 1, UnitPrice = tier.Price };
 
-//            if (order == null)
-//            {
-//                return NotFound();
-//            }
+            var registration = new Registration
+            {
+                OrderItem = item,
+                EventId = eventId,
+                StudentNumber = attendee.StudentNumber,
+                EventSeat = seat,
+                RegistrationStatus = RegistrationStatus.Confirmed,
+                Ticket = new Ticket { TicketCode = code, QrCodeToken = Guid.NewGuid().ToString("N") }
+            };
 
-//            if (order.Status == TicketOrderStatus.CheckedIn)
-//            {
-//                TempData["Error"] = "Checked-in tickets cannot be cancelled.";
-//                return RedirectToAction(nameof(MyTickets));
-//            }
+            seat.AvailabilityStatus = SeatAvailability.Occupied;
+            _context.Registrations.Add(registration);
 
-//            order.Status = TicketOrderStatus.Cancelled;
-//            await _context.SaveChangesAsync();
+            try
+            {
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+            }
+            catch (DbUpdateException)
+            {
+                return Fail(eventId, "That seat was just taken. Please try again.");
+            }
 
-//            TempData["Success"] = $"Ticket {order.ReferenceCode} has been cancelled.";
-//            return RedirectToAction(nameof(MyTickets));
-//        }
+            TempData["Success"] = $"Seat locked! Reference Code: {code}";
+            return RedirectToAction(nameof(MyTickets));
+        }
 
-//        private string GetCurrentUserId()
-//        {
-//            return User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
-//        }
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Cancel(int id)
+        {
+            var userId = GetCurrentUserId();
 
-//        private async Task<string> GenerateUniqueReferenceCodeAsync()
-//        {
-//            string code;
-//            do
-//            {
-//                var randomSuffix = Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
-//                code = $"TXK-{DateTime.Now.Year}-{randomSuffix}";
-//            }
-//            while (await _context.TicketOrders.AnyAsync(t => t.ReferenceCode == code));
+            var registration = await _context.Registrations
+                .Include(r => r.Ticket)
+                .Include(r => r.EventSeat)
+                .Include(r => r.OrderItem).ThenInclude(i => i!.Order)
+                .FirstOrDefaultAsync(r => r.Ticket!.TicketId == id && r.Attendee!.UserId == userId);
 
-//            return code;
-//        }
-//    }
-//}
+            if (registration?.Ticket == null)
+            {
+                return NotFound();
+            }
+
+            if (registration.Ticket.TicketStatus == TicketStatus.Used)
+            {
+                TempData["Error"] = "Checked-in boarding passes cannot be cancelled.";
+                return RedirectToAction(nameof(MyTickets));
+            }
+
+            if (registration.Ticket.TicketStatus == TicketStatus.Cancelled)
+            {
+                TempData["Error"] = "This boarding pass is already cancelled.";
+                return RedirectToAction(nameof(MyTickets), new { tab = "Cancelled" });
+            }
+
+            Booking.Release(registration);
+            await _context.SaveChangesAsync();
+
+            TempData["Success"] = $"Boarding pass {registration.Ticket.TicketCode} has been cancelled and your seat was released.";
+            return RedirectToAction(nameof(MyTickets));
+        }
+
+        private IActionResult Fail(int eventId, string message)
+        {
+            TempData["Error"] = message;
+            return RedirectToAction("Details", "Events", new { id = eventId });
+        }
+
+        private string GetCurrentUserId()
+        {
+            return User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        }
+
+        private async Task<string> GenerateUniqueReferenceCodeAsync()
+        {
+            for (int attempt = 0; attempt < 10; attempt++)
+            {
+                var code = $"TXK-{DateTime.UtcNow.Year}-{Random.Shared.Next(10000, 99999)}";
+                if (!await _context.Orders.AnyAsync(o => o.OrderReferenceCode == code))
+                {
+                    return code;
+                }
+            }
+
+            return $"TXK-{DateTime.UtcNow.Year}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
+        }
+    }
+}

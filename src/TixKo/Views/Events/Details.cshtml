@@ -1,0 +1,82 @@
+@model TixKo.Models.Event
+@{
+    ViewData["Title"] = Model.EventName;
+    var existingTicket = ViewBag.ExistingTicket as Ticket;
+    var closed = DateTime.Now > Model.RegistrationDeadline;
+}
+
+<div class="mb-3">
+    <a asp-action="Index" class="btn btn-sm btn-outline-secondary">&larr; Back to Departure Board</a>
+</div>
+
+@if (existingTicket != null)
+{
+    <div class="alert alert-info d-flex justify-content-between align-items-center">
+        <span>You already hold active boarding pass <strong class="font-monospace">@existingTicket.TicketCode</strong> for this event.</span>
+        <a asp-controller="Tickets" asp-action="MyTickets" class="btn btn-sm btn-dark">View Pass</a>
+    </div>
+}
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-dark text-white d-flex justify-content-between">
+        <span>Line: @Model.Venue?.Campus?.CampusName</span>
+        <span>@Model.EligibilityDescription</span>
+    </div>
+    <div class="card-body">
+        <h2 class="fw-bold">@Model.EventName</h2>
+        <p class="text-muted">@Model.EventDescription</p>
+        <div class="row small">
+            <div class="col-md-3"><strong>Date:</strong> @Model.StartDateTime.ToString("MMMM dd, yyyy")</div>
+            <div class="col-md-3"><strong>Time:</strong> @Model.StartDateTime.ToString("h:mm tt") - @Model.EndDateTime.ToString("h:mm tt")</div>
+            <div class="col-md-3"><strong>Venue:</strong> @Model.Venue?.VenueName</div>
+            <div class="col-md-3"><strong>Organizer:</strong> @(Model.Organizer?.OrganizerName ?? "PUP Org")</div>
+        </div>
+    </div>
+</div>
+
+<h4 class="fw-bold mb-3">Select Ticket Tier</h4>
+<div class="row g-3">
+    @foreach (var tier in Model.TicketTypes)
+    {
+        var activeCount = tier.OrderItems.SelectMany(i => i.Registrations).Count(r => r.RegistrationStatus != RegistrationStatus.Cancelled);
+        var seatsLeft = Math.Max(0, tier.QuantityTotal - activeCount);
+
+        <div class="col-md-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h5 class="fw-bold mb-0">@tier.TicketTier</h5>
+                        @if (!string.IsNullOrWhiteSpace(tier.TicketTierDescription))
+                        {
+                            <span class="badge bg-warning text-dark">@tier.TicketTierDescription</span>
+                        }
+                    </div>
+                    <h4 class="text-danger fw-bold">@(tier.Price == 0 ? "FREE" : $"₱{tier.Price:N2}")</h4>
+                    <p class="small text-muted flex-grow-1">@seatsLeft of @tier.QuantityTotal seats remaining</p>
+
+                    @if (existingTicket != null)
+                    {
+                        <button class="btn btn-outline-secondary w-100" disabled>Pass Already Issued</button>
+                    }
+                    else if (closed)
+                    {
+                        <button class="btn btn-secondary w-100" disabled>Registration Closed</button>
+                    }
+                    else if (seatsLeft > 0)
+                    {
+                        <form asp-controller="Tickets" asp-action="Book" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="eventId" value="@Model.EventId" />
+                            <input type="hidden" name="ticketTypeId" value="@tier.TicketTypeId" />
+                            <button type="submit" class="btn btn-danger w-100">Lock Seat</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <button class="btn btn-secondary w-100" disabled>Sold Out</button>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</div>
