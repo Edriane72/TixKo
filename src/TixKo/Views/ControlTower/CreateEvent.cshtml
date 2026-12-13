@@ -1,79 +1,264 @@
 @model EventFormViewModel
 @{
-    ViewData["Title"] = "Create New Campus Event";
+    ViewData["Title"] = "Event Builder — New Event";
 }
 
-<h2 class="fw-bold mb-3">Create New Campus Event</h2>
+<!-- Top Bar -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <a asp-action="Index" class="tk-btn tk-btn-white tk-btn-sm">
+        <i data-lucide="arrow-left" style="width:15px;height:15px;"></i>
+        Back to Control Tower
+    </a>
 
-<form asp-action="CreateEvent" method="post" class="card card-body shadow-sm">
-    <div asp-validation-summary="All" class="text-danger"></div>
-    
-    <div class="row g-3">
-        <div class="col-md-6">
-            <label asp-for="EventName" class="form-label"></label>
-            <input asp-for="EventName" class="form-control" />
-        </div>
-        <div class="col-md-6">
-            <label asp-for="CategoryId" class="form-label"></label>
-            <select asp-for="CategoryId" asp-items="ViewBag.Categories" class="form-select">
-                <option value="0">-- Select Category --</option>
-            </select>
-        </div>
-        <div class="col-12">
-            <label asp-for="EventDescription" class="form-label"></label>
-            <textarea asp-for="EventDescription" class="form-control" rows="3"></textarea>
-        </div>
-        <div class="col-md-6">
-            <label asp-for="VenueId" class="form-label"></label>
-            <select asp-for="VenueId" asp-items="ViewBag.Venues" class="form-select">
-                <option value="0">-- Select Venue --</option>
-            </select>
-        </div>
-        <div class="col-md-6">
-            <label asp-for="EligibilityDescription" class="form-label"></label>
-            <input asp-for="EligibilityDescription" class="form-control" />
-        </div>
-        <div class="col-md-4">
-            <label asp-for="StartDateTime" class="form-label"></label>
-            <input asp-for="StartDateTime" type="datetime-local" class="form-control" />
-        </div>
-        <div class="col-md-4">
-            <label asp-for="EndDateTime" class="form-label"></label>
-            <input asp-for="EndDateTime" type="datetime-local" class="form-control" />
-        </div>
-        <div class="col-md-4">
-            <label asp-for="RegistrationDeadline" class="form-label"></label>
-            <input asp-for="RegistrationDeadline" type="datetime-local" class="form-control" />
-        </div>
+    <div class="d-flex align-items-center gap-2">
+        <span class="tk-pill tk-pill-warning">DRAFT &bull; UNPUBLISHED</span>
+        <span class="tk-kicker-muted">EVT-@DateTime.Today.Year-NEW</span>
     </div>
+</div>
 
-    <hr class="my-4" />
-    <h5 class="fw-bold">Initial Ticket Tier</h5>
-    @for (var i = 0; i < Model.Tiers.Count; i++)
+<form asp-action="CreateEvent" method="post" id="createEventForm">
+    @Html.AntiForgeryToken()
+
+    @if (!ViewData.ModelState.IsValid)
     {
-        <input type="hidden" asp-for="Tiers[i].TicketTypeId" />
-        <div class="row g-3 mb-2">
-            <div class="col-md-4">
-                <label class="form-label">Tier Name</label>
-                <input asp-for="Tiers[i].TicketTier" class="form-control" />
-            </div>
-            <div class="col-md-3">
-                <label class="form-label">Note (optional)</label>
-                <input asp-for="Tiers[i].TicketTierDescription" class="form-control" />
-            </div>
-            <div class="col-md-2">
-                <label class="form-label">Price (₱)</label>
-                <input asp-for="Tiers[i].Price" type="number" step="0.01" min="0" class="form-control" />
-            </div>
-            <div class="col-md-3">
-                <label class="form-label">Seat Capacity</label>
-                <input asp-for="Tiers[i].QuantityTotal" type="number" min="1" class="form-control" />
-            </div>
+        <div class="tk-alert tk-alert-danger mb-4">
+            <div asp-validation-summary="All" class="small mb-0"></div>
         </div>
     }
 
-    <div class="mt-4 d-flex gap-2">
-        <button type="submit" class="btn btn-danger">Save Draft Event</button>
-        <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+    <div class="row g-4 align-items-start">
+        <!-- =================================================================
+             LEFT COLUMN: EVENT PLATFORM DETAILS & SCHEDULE
+             ================================================================= -->
+        <div class="col-lg-7">
+            <section class="tk-folder">
+                <div class="tk-folder-head">
+                    <span class="tk-folder-tab">
+                        <span class="tk-dot tk-dot-yellow"></span>
+                        EVENT PLATFORM &bull; DETAILS &amp; SCHEDULE
+                    </span>
+                </div>
+
+                <div class="tk-folder-body overflow-hidden">
+                    <!-- Cover Banner -->
+                    <div class="tk-builder-cover">
+                        <div class="d-flex flex-wrap justify-content-between align-items-end gap-2">
+                            <div>
+                                <div class="tk-mono small fw-semibold mb-1" style="color: var(--tk-yellow); font-size: 0.7rem; letter-spacing: 0.08em;">
+                                    COVER BANNER
+                                </div>
+                                <h1 class="fw-bold mb-0" id="liveBannerTitle" style="font-size: clamp(1.35rem, 2.3vw, 1.75rem); letter-spacing: -0.02em;">
+                                    @(string.IsNullOrWhiteSpace(Model.EventName) ? "New Campus Event" : Model.EventName)
+                                </h1>
+                            </div>
+
+                            <span class="tk-pill" style="background:rgba(255,255,255,0.16);color:#fff;border:1px solid rgba(255,255,255,0.28);">
+                                PUP TRANSIT PLATFORM
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Form Fields -->
+                    <div class="p-4">
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label asp-for="EventName" class="tk-label"></label>
+                                <input asp-for="EventName" class="tk-input" id="eventNameInput" placeholder="e.g., PUP Iskolar Hackathon Kickoff 2026" />
+                                <span asp-validation-for="EventName" class="small text-danger"></span>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label asp-for="CategoryId" class="tk-label"></label>
+                                <select asp-for="CategoryId" asp-items="ViewBag.Categories" class="tk-select">
+                                    <option value="0">-- Select Category --</option>
+                                </select>
+                                <span asp-validation-for="CategoryId" class="small text-danger"></span>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label asp-for="VenueId" class="tk-label">Venue Platform</label>
+                                <select asp-for="VenueId" asp-items="ViewBag.Venues" class="tk-select">
+                                    <option value="0">-- Select Venue --</option>
+                                </select>
+                                <span asp-validation-for="VenueId" class="small text-danger"></span>
+                            </div>
+
+                            <div class="col-12">
+                                <label asp-for="EventDescription" class="tk-label"></label>
+                                <textarea asp-for="EventDescription" class="tk-textarea" rows="3" placeholder="Describe what students can expect, keynote speakers, or workshop requirements..."></textarea>
+                                <span asp-validation-for="EventDescription" class="small text-danger"></span>
+                            </div>
+
+                            <div class="col-12">
+                                <label asp-for="EligibilityDescription" class="tk-label">Eligible PUP Riders</label>
+                                <input asp-for="EligibilityDescription" id="eligibilityInput" class="tk-input" placeholder="e.g., Open to all PUP campus branches" />
+                                <div class="d-flex flex-wrap gap-2 mt-2">
+                                    <button type="button" class="tk-preset-chip" data-eligibility-preset="Open to all PUP campus branches">All PUP Branches</button>
+                                    <button type="button" class="tk-preset-chip" data-eligibility-preset="Sta. Mesa Main & CEA students">Sta. Mesa &amp; CEA</button>
+                                    <button type="button" class="tk-preset-chip" data-eligibility-preset="College-exclusive students only">College Exclusive</button>
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label asp-for="StartDateTime" class="tk-label"></label>
+                                <input asp-for="StartDateTime" type="datetime-local" class="tk-input tk-mono" style="font-size:0.82rem;" />
+                                <span asp-validation-for="StartDateTime" class="small text-danger"></span>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label asp-for="EndDateTime" class="tk-label"></label>
+                                <input asp-for="EndDateTime" type="datetime-local" class="tk-input tk-mono" style="font-size:0.82rem;" />
+                                <span asp-validation-for="EndDateTime" class="small text-danger"></span>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label asp-for="RegistrationDeadline" class="tk-label"></label>
+                                <input asp-for="RegistrationDeadline" type="datetime-local" class="tk-input tk-mono" style="font-size:0.82rem;" />
+                                <span asp-validation-for="RegistrationDeadline" class="small text-danger"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="tk-perf-h"></div>
+
+                    <!-- Footer Actions -->
+                    <div class="px-4 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2"
+                         style="background: rgba(245, 247, 250, 0.72);">
+                        <a asp-action="Index" class="tk-btn tk-btn-soft-danger tk-btn-sm">
+                            Cancel
+                        </a>
+                        <button type="submit" class="tk-btn tk-btn-primary">
+                            <i data-lucide="save" style="width:16px;height:16px;"></i>
+                            Save Draft Event
+                        </button>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- =================================================================
+             RIGHT COLUMN: INITIAL TICKET TIER & SEAT CAP
+             ================================================================= -->
+        <div class="col-lg-5">
+            <aside class="tk-folder">
+                <div class="tk-folder-head">
+                    <span class="tk-folder-tab">
+                        <span class="tk-dot tk-dot-blue"></span>
+                        TICKET TIERS &amp; SEAT CAPS
+                    </span>
+                </div>
+
+                <div class="tk-folder-body overflow-hidden">
+                    <div class="p-4">
+                        <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+                            <h2 class="fw-bold mb-0" style="font-size: 1.3rem; letter-spacing: -0.02em;">Seat Allocation</h2>
+                            <span class="tk-pill tk-pill-primary" id="capBadge">100 SEAT CAP</span>
+                        </div>
+
+                        <div id="tierList" class="d-flex flex-column gap-3 mb-3">
+                            @for (var i = 0; i < Model.Tiers.Count; i++)
+                            {
+                                <div class="tk-tier-builder-card tier">
+                                    <input type="hidden" asp-for="Tiers[i].TicketTypeId" />
+
+                                    <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+                                        <input asp-for="Tiers[i].TicketTier"
+                                               class="tk-input fw-bold py-2"
+                                               placeholder="Tier name (e.g., General Admission)"
+                                               aria-label="Tier name" />
+                                        <span class="price-tag tk-mono small fw-bold text-nowrap px-2">FREE</span>
+                                    </div>
+
+                                    <div class="d-flex justify-content-between align-items-center gap-3 mb-2">
+                                        <label class="small text-muted fw-medium mb-0">Price (&#8369;)</label>
+                                        <input asp-for="Tiers[i].Price"
+                                               type="number"
+                                               step="0.01"
+                                               min="0"
+                                               class="tk-input tk-mono text-end py-1"
+                                               style="max-width: 140px;" />
+                                    </div>
+
+                                    <div class="d-flex justify-content-between align-items-center gap-3 mb-2">
+                                        <label class="small text-muted fw-medium mb-0">Seat Limit</label>
+                                        <input asp-for="Tiers[i].QuantityTotal"
+                                               type="number"
+                                               min="1"
+                                               max="50000"
+                                               class="tk-input tk-mono text-end py-1"
+                                               style="max-width: 140px;" />
+                                    </div>
+
+                                    <div class="mt-2">
+                                        <input asp-for="Tiers[i].TicketTierDescription"
+                                               class="tk-input py-1 small"
+                                               placeholder="Tier note (optional, e.g., Includes workshop kit)"
+                                               aria-label="Tier note" />
+                                    </div>
+                                </div>
+                            }
+                        </div>
+
+                        <div class="p-3 rounded-3 small text-muted d-flex align-items-start gap-2"
+                             style="background: rgba(216, 228, 255, 0.35); border: 1px solid rgba(0, 57, 166, 0.14);">
+                            <i data-lucide="info" style="width:16px;height:16px;color:var(--tk-blue);flex-shrink:0;margin-top:2px;"></i>
+                            <span>Save your draft with an initial tier first — you can add more tiers anytime from <strong>Edit</strong> before publishing.</span>
+                        </div>
+                    </div>
+
+                    <div class="tk-perf-h"></div>
+
+                    <div class="px-4 py-3 d-flex justify-content-between align-items-center"
+                         style="background: rgba(245, 247, 250, 0.72);">
+                        <span class="tk-kicker-muted">AUTO-LOCK AT CAP</span>
+                        <span class="tk-mono small fw-bold" style="color: var(--tk-success);">0 OVERBOOKINGS</span>
+                    </div>
+                </div>
+            </aside>
+        </div>
     </div>
 </form>
+
+@section Scripts {
+<script>
+    (function () {
+        const nameInput = document.getElementById('eventNameInput');
+        const bannerTitle = document.getElementById('liveBannerTitle');
+        if (nameInput && bannerTitle) {
+            nameInput.addEventListener('input', () => {
+                bannerTitle.textContent = nameInput.value.trim() || 'New Campus Event';
+            });
+        }
+
+        const eligInput = document.getElementById('eligibilityInput');
+        document.querySelectorAll('[data-eligibility-preset]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (eligInput) eligInput.value = btn.dataset.eligibilityPreset;
+            });
+        });
+
+        const list = document.getElementById('tierList');
+        const capBadge = document.getElementById('capBadge');
+
+        function refresh() {
+            let total = 0;
+            list.querySelectorAll('.tier').forEach(tier => {
+                const price = Number(tier.querySelector('[name$=".Price"]')?.value || 0);
+                const qty = Number(tier.querySelector('[name$=".QuantityTotal"]')?.value || 0);
+                const tag = tier.querySelector('.price-tag');
+                if (tag) {
+                    tag.textContent = price > 0 ? '\u20b1' + price.toLocaleString() : 'FREE';
+                    tag.style.color = price > 0 ? 'var(--tk-blue)' : 'var(--tk-success)';
+                }
+                total += qty;
+            });
+            if (capBadge) {
+                capBadge.textContent = total.toLocaleString() + ' SEAT CAP';
+            }
+        }
+
+        list.addEventListener('input', refresh);
+        refresh();
+    })();
+</script>
+}

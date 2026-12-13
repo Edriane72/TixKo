@@ -1379,6 +1379,73 @@ body.tk-body::before {
   background: rgba(216, 228, 255, 0.14);
 }
 
+/* Event Builder (Create & Edit) */
+.tk-builder-cover {
+  background: linear-gradient(180deg, #a6acb5 0%, #5c616a 52%, #1d1f24 100%);
+  color: #ffffff;
+  min-height: 148px;
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.tk-tier-builder-card {
+  background: #ffffff;
+  border: 1.5px solid rgba(199, 205, 216, 0.78);
+  border-radius: 1rem;
+  padding: 1rem;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.tk-tier-builder-card:focus-within {
+  border-color: var(--tk-blue);
+  box-shadow: 0 4px 14px rgba(0, 57, 166, 0.1);
+}
+
+.tk-add-tier-btn {
+  width: 100%;
+  border: 1.5px dashed rgba(199, 205, 216, 0.95);
+  background: rgba(245, 247, 250, 0.65);
+  color: var(--tk-blue);
+  font-weight: 600;
+  font-size: 0.88rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.tk-add-tier-btn:hover {
+  border-color: var(--tk-blue);
+  background: rgba(216, 228, 255, 0.35);
+}
+
+.tk-preset-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.24rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid rgba(199, 205, 216, 0.8);
+  background: #ffffff;
+  color: var(--tk-text-muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.tk-preset-chip:hover {
+  border-color: var(--tk-blue);
+  color: var(--tk-blue);
+  background: #f4f7ff;
+}
+
 @media (max-width: 991.98px) {
   .tk-search-pill {
     max-width: 100%;
