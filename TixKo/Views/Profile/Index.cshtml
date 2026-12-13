@@ -1,0 +1,80 @@
+@model ProfileViewModel
+@{
+    ViewData["Title"] = "Transit Profile";
+    var campusId = Model.Organizer?.CampusId ?? Model.Attendee?.CampusId;
+}
+
+<h2 class="fw-bold mb-3">Personal Transit Profile</h2>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <form asp-action="UpdatePreferences" method="post" class="card card-body shadow-sm">
+            <div class="row g-3">
+            @if (Model.Organizer != null)
+            {
+            <div class="col-md-6">
+                <label class="form-label">Organization Name</label>
+                <input type="text" required name="organizerName" value="@Model.Organizer.OrganizerName" class="form-control" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">College</label>
+                <input type="text" required name="college" value="@Model.Organizer.College" class="form-control" />
+            </div>
+            }
+            else if (Model.Attendee != null)
+            {
+            <div class="col-md-4">
+                <label class="form-label">First Name</label>
+                <input type="text" required name="firstName" value="@Model.Attendee.FirstName" class="form-control" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Middle Name</label>
+                <input type="text" name="middleName" value="@Model.Attendee.MiddleName" class="form-control" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Last Name</label>
+                <input type="text" required name="lastName" value="@Model.Attendee.LastName" class="form-control" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Program</label>
+                <input type="text" required name="program" value="@Model.Attendee.Program" class="form-control" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Year</label>
+                <input type="number" min="1" max="6" required name="yearLevel" value="@Model.Attendee.YearLevel" class="form-control" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Block</label>
+                <input type="text" required name="block" value="@Model.Attendee.Block" class="form-control" />
+            </div>
+            }
+            <div class="col-12">
+                <label class="form-label">Campus</label>
+                <select name="campusId" class="form-select">
+                    @foreach (var c in Model.Campuses)
+                    {
+                        <option value="@c.CampusId" selected="@(campusId == c.CampusId)">@c.CampusName</option>
+                    }
+                </select>
+            </div>
+            </div>
+            <button type="submit" class="btn btn-danger mt-3">Save Preferences</button>
+        </form>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card shadow-sm">
+            <div class="card-header bg-danger text-white fw-semibold">Transit Summary</div>
+            <div class="card-body">
+                <p class="mb-1"><strong>Email:</strong> @Model.Email</p>
+                <p class="mb-1"><strong>Role:</strong> @(Model.Organizer != null ? "Organizer" : "Student")</p>
+                @if (Model.Attendee != null)
+                {
+                    <p class="mb-1"><strong>Student Number:</strong> @Model.Attendee.StudentNumber</p>
+                }
+                <p class="mb-1"><strong>Active Passes:</strong> @Model.ActivePasses</p>
+                <p class="mb-0"><strong>Total Passes Reserved:</strong> @Model.TotalPasses</p>
+            </div>
+        </div>
+    </div>
+</div>

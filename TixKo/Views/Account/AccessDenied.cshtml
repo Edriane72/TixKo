@@ -1,0 +1,35 @@
+@{
+    ViewData["Title"] = "Access Denied";
+    var returnUrl = ViewData["ReturnUrl"] as string;
+}
+
+<div class="row justify-content-center mt-5">
+    <div class="col-md-7 col-lg-6">
+        <div class="card border-danger shadow-sm">
+            <div class="card-body p-4 text-center">
+                <h2 class="text-danger mb-3">Access Denied</h2>
+                <p class="lead">You do not have permission to view this page.</p>
+                <p class="text-muted">
+                    This section is restricted to a different TixKo account role (<strong>Student</strong> or <strong>Organizer</strong>).
+                </p>
+
+                @if (!string.IsNullOrEmpty(returnUrl))
+                {
+                    <p class="small text-muted">Requested path: <code>@returnUrl</code></p>
+                }
+
+                <div class="mt-4 d-flex justify-content-center gap-2">
+                    <a asp-controller="Home" asp-action="Index" class="btn btn-primary">Return to Home</a>
+                    @if (User.IsInRole("Student"))
+                    {
+                        <a asp-controller="Student" asp-action="BrowseEvents" class="btn btn-outline-secondary">Go to Browse Events</a>
+                    }
+                    else if (User.IsInRole("Organizer"))
+                    {
+                        <a asp-controller="Organizer" asp-action="Dashboard" class="btn btn-outline-secondary">Go to Organizer Dashboard</a>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
