@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using TixKo.Data;
 using TixKo.Models;
+using TixKo.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
