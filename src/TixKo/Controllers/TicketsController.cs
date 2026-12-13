@@ -22,10 +22,12 @@ namespace TixKo.Controllers
             var normalizedTab = tab is "Upcoming" or "Past" or "Cancelled" ? tab : "Upcoming";
             var userId = GetCurrentUserId();
 
-            var tickets = await _bookingService.GetStudentTicketsAsync(userId, normalizedTab, cancellationToken);
+            var wallet = await _bookingService.GetStudentWalletAsync(userId, normalizedTab, cancellationToken);
             ViewBag.ActiveTab = normalizedTab;
+            ViewBag.StudentNumber = wallet.StudentNumber;
+            ViewBag.AllTickets = wallet.AllTickets;
 
-            return View(tickets);
+            return View(wallet.FilteredTickets);
         }
 
         [HttpGet]

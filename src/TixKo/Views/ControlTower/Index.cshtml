@@ -36,22 +36,6 @@
     }
 }
 
-@functions {
-    private static (string Code, string DotClass, string LineClass) GetLineMeta(string? campusName)
-    {
-        var name = campusName?.Trim() ?? string.Empty;
-        if (name.Contains("Sta. Mesa", StringComparison.OrdinalIgnoreCase)) return ("M", "tk-dot-red", "tk-line-red");
-        if (name.Contains("CEA", StringComparison.OrdinalIgnoreCase)) return ("E", "tk-dot-blue", "tk-line-blue");
-        if (name.Contains("Quezon", StringComparison.OrdinalIgnoreCase)) return ("Q", "tk-dot-blue", "tk-line-blue");
-        if (name.Contains("Taguig", StringComparison.OrdinalIgnoreCase)) return ("T", "tk-dot-yellow", "tk-line-yellow");
-        if (name.Contains("San Juan", StringComparison.OrdinalIgnoreCase)) return ("S", "tk-dot-green", "tk-line-green");
-        if (name.Contains("COC", StringComparison.OrdinalIgnoreCase)) return ("C", "tk-dot-purple", "tk-line-purple");
-        if (name.Contains("Hasmin", StringComparison.OrdinalIgnoreCase)) return ("H", "tk-dot-teal", "tk-line-teal");
-        var code = string.IsNullOrEmpty(name) ? "P" : name[0].ToString().ToUpperInvariant();
-        return (code, "tk-dot-ink", "tk-line-ink");
-    }
-}
-
 <!-- =====================================================================
      TOP HEADER
      ===================================================================== -->
@@ -165,7 +149,7 @@
         <div class="row g-4">
             @foreach (var ev in events)
             {
-                var line = GetLineMeta(ev.Venue?.Campus?.CampusName);
+                var line = CampusLineStyle.Get(ev.Venue?.Campus?.CampusName);
                 var evCapacity = ev.TicketTypes.Sum(t => t.QuantityTotal);
                 var evActive = ev.Registrations.Count(r => r.RegistrationStatus != RegistrationStatus.Cancelled);
                 var evRemaining = Math.Max(0, evCapacity - evActive);
@@ -363,7 +347,7 @@
                             var ev = row.Event;
                             var reg = row.Registration;
                             var ticket = reg.Ticket!;
-                            var line = GetLineMeta(ev.Venue?.Campus?.CampusName);
+                            var line = CampusLineStyle.Get(ev.Venue?.Campus?.CampusName);
                             var studentName = reg.Attendee == null
                                 ? reg.StudentNumber
                                 : $"{reg.Attendee.FirstName} {reg.Attendee.LastName}";

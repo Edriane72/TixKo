@@ -21,28 +21,6 @@
 }
 
 @functions {
-    private static (string Code, string Subtitle, string ColorKey, string TextColor) GetCampusMeta(string? campusName)
-    {
-        var name = campusName?.Trim() ?? string.Empty;
-        if (name.Contains("Sta. Mesa", StringComparison.OrdinalIgnoreCase))
-            return ("M", "Main Concourse", "red", "#c81e17");
-        if (name.Contains("CEA", StringComparison.OrdinalIgnoreCase))
-            return ("E", "Engineering Wing", "blue", "#0039a6");
-        if (name.Contains("Quezon", StringComparison.OrdinalIgnoreCase))
-            return ("Q", "North Campus", "blue", "#0039a6");
-        if (name.Contains("Taguig", StringComparison.OrdinalIgnoreCase))
-            return ("T", "South Campus", "yellow", "#9a5b00");
-        if (name.Contains("San Juan", StringComparison.OrdinalIgnoreCase))
-            return ("S", "Metro East Line", "green", "#007a32");
-        if (name.Contains("COC", StringComparison.OrdinalIgnoreCase))
-            return ("C", "Communications Hub", "purple", "#6b21a8");
-        if (name.Contains("Hasmin", StringComparison.OrdinalIgnoreCase))
-            return ("H", "Hospitality Campus", "teal", "#0f766e");
-
-        var code = string.IsNullOrEmpty(name) ? "P" : name[0].ToString().ToUpperInvariant();
-        return (code, "PUP Campus Line", "ink", "#0b0c0e");
-    }
-
     private static string GetCategoryTabClass(string? categoryName)
     {
         var name = categoryName?.Trim() ?? string.Empty;
@@ -158,7 +136,7 @@
         <div class="d-flex flex-wrap align-items-center gap-2">
             @foreach (var extra in extraCampuses)
             {
-                var meta = GetCampusMeta(extra.CampusName);
+                var meta = CampusLineStyle.Get(extra.CampusName);
                 var isExtraActive = branch.Equals(extra.CampusName, StringComparison.OrdinalIgnoreCase);
                 <a asp-action="Index"
                    asp-route-branch="@extra.CampusName"
@@ -178,7 +156,7 @@
     <div class="row g-3">
         @foreach (var c in primaryCampuses)
         {
-            var meta = GetCampusMeta(c.CampusName);
+            var meta = CampusLineStyle.Get(c.CampusName);
             var isSelected = branch.Equals(c.CampusName, StringComparison.OrdinalIgnoreCase);
             var countOnBoard = events.Count(e => e.Venue?.Campus?.CampusName == c.CampusName);
 
@@ -353,7 +331,7 @@
                 var totalSeats = ev.TicketTypes.Sum(t => t.QuantityTotal);
                 var bookedSeats = ev.Registrations.Count(r => r.RegistrationStatus != RegistrationStatus.Cancelled);
                 var remaining = Math.Max(0, totalSeats - bookedSeats);
-                var campusMeta = GetCampusMeta(ev.Venue?.Campus?.CampusName);
+                var campusMeta = CampusLineStyle.Get(ev.Venue?.Campus?.CampusName);
                 var tabClass = GetCategoryTabClass(ev.Category?.CategoryName);
                 var seatPillClass = remaining == 0 ? "tk-pill-danger" : remaining <= 15 ? "tk-pill-warning" : "tk-pill-success";
 

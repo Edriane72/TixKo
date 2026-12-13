@@ -1,37 +1,11 @@
-@using Microsoft.EntityFrameworkCore
-@using TixKo.Data
-@using TixKo.Models
-@inject ApplicationDbContext Db
-
 @{
     ViewData["Title"] = "Station Gate";
     string? returnUrl = ViewBag.ReturnUrl;
     var campuses = ViewBag.Campuses as List<Campus> ?? new();
-
-    var publishedEvents = await Db.Events.AsNoTracking()
-        .Include(e => e.Venue).ThenInclude(v => v!.Campus)
-        .Where(e => e.EventStatus == EventStatus.Published && e.StartDateTime >= DateTime.Today)
-        .OrderBy(e => e.StartDateTime)
-        .ToListAsync();
+    var publishedEvents = ViewBag.PublishedEvents as List<Event> ?? new();
 
     var peekEvents = publishedEvents.Take(2).ToList();
     var highlightCampuses = campuses.Take(4).ToList();
-}
-
-@functions {
-    private static (string Code, string LineClass, string BorderColor) GetBranchStyle(string? campusName)
-    {
-        var name = campusName?.Trim() ?? string.Empty;
-        if (name.Contains("Sta. Mesa", StringComparison.OrdinalIgnoreCase)) return ("M", "tk-line-red", "#c81e17");
-        if (name.Contains("CEA", StringComparison.OrdinalIgnoreCase)) return ("E", "tk-line-blue", "#0039a6");
-        if (name.Contains("Quezon", StringComparison.OrdinalIgnoreCase)) return ("Q", "tk-line-blue", "#0039a6");
-        if (name.Contains("Taguig", StringComparison.OrdinalIgnoreCase)) return ("T", "tk-line-yellow", "#ca8a04");
-        if (name.Contains("San Juan", StringComparison.OrdinalIgnoreCase)) return ("S", "tk-line-green", "#00933c");
-        if (name.Contains("COC", StringComparison.OrdinalIgnoreCase)) return ("C", "tk-line-purple", "#6b21a8");
-        if (name.Contains("Hasmin", StringComparison.OrdinalIgnoreCase)) return ("H", "tk-line-teal", "#0f766e");
-        var code = string.IsNullOrEmpty(name) ? "P" : name[0].ToString().ToUpperInvariant();
-        return (code, "tk-line-ink", "#0b0c0e");
-    }
 }
 
 <div class="row g-4 g-lg-5 align-items-center py-2">
@@ -111,7 +85,7 @@
         <div class="row g-2" style="max-width: 500px;">
             @foreach (var c in highlightCampuses)
             {
-                var st = GetBranchStyle(c.CampusName);
+                var st = CampusLineStyle.Get(c.CampusName);
                 var count = publishedEvents.Count(e => e.Venue?.CampusId == c.CampusId);
                 <div class="col-6 col-sm-3">
                     <div class="tk-branch-mini" style="border-top-color: @st.BorderColor;">

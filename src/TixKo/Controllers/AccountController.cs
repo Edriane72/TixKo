@@ -207,6 +207,11 @@ namespace TixKo.Controllers
         private async Task<IActionResult> GateViewAsync()
         {
             ViewBag.Campuses = await _context.Campuses.AsNoTracking().OrderBy(c => c.CampusId).ToListAsync();
+            ViewBag.PublishedEvents = await _context.Events.AsNoTracking()
+                .Include(e => e.Venue).ThenInclude(v => v!.Campus)
+                .Where(e => e.EventStatus == EventStatus.Published && e.StartDateTime >= DateTime.Today)
+                .OrderBy(e => e.StartDateTime)
+                .ToListAsync();
             return View("StationGate");
         }
 
