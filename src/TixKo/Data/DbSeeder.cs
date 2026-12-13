@@ -51,7 +51,7 @@ namespace TixKo.Data
             }
 
             var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
-            var mainCampus = await context.Campuses.FirstAsync(c => c.CampusName == "Sta. Mesa Main");
+            var mainCampus = await context.Campuses.OrderBy(c => c.CampusId).FirstAsync();
 
             var organizerUser = await EnsureUserAsync(userManager, "organizer.demo@iskolarngbayan.pup.edu.ph", "Organizer");
             var organizer = await context.Organizers.FirstOrDefaultAsync(o => o.UserId == organizerUser.Id);
