@@ -1098,6 +1098,160 @@ body.tk-body::before {
   padding: 1rem 1.1rem;
 }
 
+/* My Boarding Passes Wallet */
+.tk-pass-header {
+  background: linear-gradient(180deg, #252830 0%, #5a5f68 100%);
+  color: #ffffff;
+  padding: 1rem 1.35rem;
+  min-height: 76px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.tk-pass-header.cancelled {
+  background: linear-gradient(180deg, #4b5059 0%, #7d838e 100%);
+}
+
+.tk-stat-tile {
+  background: rgba(245, 247, 250, 0.85);
+  border: 1px solid rgba(199, 205, 216, 0.55);
+  border-radius: 0.85rem;
+  padding: 0.9rem 0.65rem;
+  text-align: center;
+}
+
+/* Station Gate Auth */
+.tk-role-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--tk-surface-container);
+  border: 1px solid rgba(199, 205, 216, 0.7);
+  border-radius: 999px;
+  padding: 4px;
+  gap: 4px;
+}
+
+.tk-role-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.52rem 0.9rem;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--tk-text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.tk-role-btn.active {
+  background-color: var(--tk-ink);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(11, 12, 14, 0.22);
+}
+
+.tk-underline-tabs {
+  display: flex;
+  gap: 1.5rem;
+  border-bottom: 1px solid rgba(199, 205, 216, 0.65);
+}
+
+.tk-underline-tab {
+  border: none;
+  background: transparent;
+  padding: 0.5rem 0 0.65rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--tk-text-muted);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  cursor: pointer;
+  transition: color 0.16s ease, border-color 0.16s ease;
+}
+
+.tk-underline-tab:hover {
+  color: var(--tk-ink);
+}
+
+.tk-underline-tab.active {
+  color: var(--tk-blue);
+  border-bottom-color: var(--tk-blue);
+}
+
+.tk-input-icon-wrap {
+  position: relative;
+}
+
+.tk-input-icon-wrap .tk-input-icon {
+  position: absolute;
+  left: 0.85rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  color: var(--tk-outline);
+  pointer-events: none;
+}
+
+.tk-input-icon-wrap .tk-input {
+  padding-left: 2.55rem;
+}
+
+.tk-input-icon-wrap .tk-input-action {
+  position: absolute;
+  right: 0.65rem;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: var(--tk-outline);
+  padding: 0.25rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tk-input-icon-wrap .tk-input-action:hover {
+  color: var(--tk-ink);
+}
+
+.tk-branch-mini {
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-top-width: 3px;
+  border-radius: 0.9rem;
+  padding: 0.7rem 0.75rem;
+  box-shadow: var(--tk-shadow-sm);
+  height: 100%;
+}
+
+.tk-demo-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid rgba(199, 205, 216, 0.75);
+  background: #ffffff;
+  color: var(--tk-ink);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.tk-demo-chip:hover {
+  border-color: var(--tk-blue);
+  color: var(--tk-blue);
+  background: #f4f7ff;
+}
+
 @media (max-width: 991.98px) {
   .tk-search-pill {
     max-width: 100%;
