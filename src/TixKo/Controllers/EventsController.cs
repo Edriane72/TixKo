@@ -1,78 +1,88 @@
-//using Microsoft.AspNetCore.Mvc;
-//using Microsoft.EntityFrameworkCore;
-//using TixKo.Data;
-//using TixKo.Models;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
+using TixKo.Data;
+using TixKo.Models;
 
-//namespace TixKo.Controllers
-//{
-//    public class EventsController : Controller
-//    {
-//        private readonly ApplicationDbContext _context;
+namespace TixKo.Controllers
+{
+    public class EventsController : Controller
+    {
+        private readonly ApplicationDbContext _context;
 
-//        public EventsController(ApplicationDbContext context)
-//        {
-//            _context = context;
-//        }
+        public EventsController(ApplicationDbContext context)
+        {
+            _context = context;
+        }
 
-//        // GET: /Events (Departure Board)
-//        [HttpGet]
-//        public async Task<IActionResult> Index(string? search, string? branch, string? category, DateTime? date)
-//        {
-//            var query = _context.Events
-//                .Include(e => e.EventCategory)
-//                .Include(e => e.TicketTypes)
-//                .Include(e => e.TicketOrders)
-//                .Where(e => e.Status == EventStatus.Published)
-//                .AsQueryable();
+        [HttpGet]
+        public async Task<IActionResult> Index(string? search, string? branch, string? category, DateTime? date)
+        {
+            ViewBag.Categories = await _context.Categories.AsNoTracking().OrderBy(c => c.CategoryName).ToListAsync();
+            ViewBag.Campuses = await _context.Campuses.AsNoTracking().OrderBy(c => c.CampusId).ToListAsync();
 
-//            if (!string.IsNullOrWhiteSpace(search))
-//            {
-//                var term = search.Trim().ToLower();
-//                query = query.Where(e =>
-//                    e.Title.ToLower().Contains(term) ||
-//                    (e.Description != null && e.Description.ToLower().Contains(term)) ||
-//                    e.Venue.ToLower().Contains(term));
-//            }
+            var query = _context.Events
+                .AsNoTracking()
+                .Include(e => e.Category)
+                .Include(e => e.Venue).ThenInclude(v => v!.Campus)
+                .Include(e => e.TicketTypes)
+                .Include(e => e.Registrations)
+                .Where(e => e.EventStatus == EventStatus.Published && e.StartDateTime >= DateTime.Today);
 
-//            if (!string.IsNullOrWhiteSpace(branch) && !branch.Equals("All", StringComparison.OrdinalIgnoreCase))
-//            {
-//                query = query.Where(e => e.CampusBranch == branch);
-//            }
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                var term = search.Trim().ToLower();
+                query = query.Where(e =>
+                    e.EventName.ToLower().Contains(term) ||
+                    e.EventDescription.ToLower().Contains(term) ||
+                    e.Venue!.VenueName.ToLower().Contains(term));
+            }
 
-//            if (!string.IsNullOrWhiteSpace(category))
-//            {
-//                query = query.Where(e => e.EventCategory != null && e.EventCategory.Name == category);
-//            }
+            if (!string.IsNullOrWhiteSpace(branch) && !branch.Equals("All", StringComparison.OrdinalIgnoreCase))
+            {
+                query = query.Where(e => e.Venue!.Campus!.CampusName == branch);
+            }
 
-//            if (date.HasValue)
-//            {
-//                query = query.Where(e => e.EventDate.Date == date.Value.Date);
-//            }
+            if (!string.IsNullOrWhiteSpace(category))
+            {
+                query = query.Where(e => e.Category!.CategoryName == category);
+            }
 
-//            var events = await query
-//                .OrderBy(e => e.EventDate)
-//                .ToListAsync();
+            if (date.HasValue)
+            {
+                query = query.Where(e => e.StartDateTime.Date == date.Value.Date);
+            }
 
-//            return View(events);
-//        }
+            return View(await query.OrderBy(e => e.StartDateTime).ToListAsync());
+        }
 
-//        // GET: /Events/Details/5
-//        [HttpGet]
-//        public async Task<IActionResult> Details(int id)
-//        {
-//            var ev = await _context.Events
-//                .Include(e => e.Organizer)
-//                .Include(e => e.EventCategory)
-//                .Include(e => e.TicketTypes)
-//                    .ThenInclude(tt => tt.TicketOrders)
-//                .FirstOrDefaultAsync(e => e.EventId == id && e.Status == EventStatus.Published);
+        [HttpGet]
+        public async Task<IActionResult> Details(int id)
+        {
+            var ev = await _context.Events
+                .AsNoTracking()
+                .Include(e => e.Organizer)
+                .Include(e => e.Venue).ThenInclude(v => v!.Campus)
+                .Include(e => e.TicketTypes).ThenInclude(t => t.OrderItems).ThenInclude(i => i.Registrations)
+                .FirstOrDefaultAsync(e => e.EventId == id && e.EventStatus == EventStatus.Published);
 
-//            if (ev == null)
-//            {
-//                return NotFound();
-//            }
+            if (ev == null)
+            {
+                return NotFound();
+            }
 
-//            return View(ev);
-//        }
-//    }
-//}
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId != null)
+            {
+                ViewBag.ExistingTicket = await _context.Tickets
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(t =>
+                        t.Registration!.EventId == id &&
+                        t.Registration.Attendee!.UserId == userId &&
+                        t.Registration.RegistrationStatus != RegistrationStatus.Cancelled);
+            }
+
+            return View(ev);
+        }
+    }
+}
