@@ -1,127 +1,469 @@
+@using Microsoft.EntityFrameworkCore
+@using TixKo.Data
+@using TixKo.Models
+@inject ApplicationDbContext Db
+
 @{
     ViewData["Title"] = "Station Gate";
     string? returnUrl = ViewBag.ReturnUrl;
     var campuses = ViewBag.Campuses as List<Campus> ?? new();
+
+    var publishedEvents = await Db.Events.AsNoTracking()
+        .Include(e => e.Venue).ThenInclude(v => v!.Campus)
+        .Where(e => e.EventStatus == EventStatus.Published && e.StartDateTime >= DateTime.Today)
+        .OrderBy(e => e.StartDateTime)
+        .ToListAsync();
+
+    var peekEvents = publishedEvents.Take(2).ToList();
+    var highlightCampuses = campuses.Take(4).ToList();
 }
 
-<div class="row justify-content-center">
-    <div class="col-lg-10">
-        <div class="mb-4">
-            <h2 class="fw-bold">PUP Station Gate</h2>
-            <p class="text-muted">Sign in or issue a new passenger/organizer pass to access campus ticketing lines.</p>
+@functions {
+    private static (string Code, string LineClass, string BorderColor) GetBranchStyle(string? campusName)
+    {
+        var name = campusName?.Trim() ?? string.Empty;
+        if (name.Contains("Sta. Mesa", StringComparison.OrdinalIgnoreCase)) return ("M", "tk-line-red", "#c81e17");
+        if (name.Contains("CEA", StringComparison.OrdinalIgnoreCase)) return ("E", "tk-line-blue", "#0039a6");
+        if (name.Contains("Quezon", StringComparison.OrdinalIgnoreCase)) return ("Q", "tk-line-blue", "#0039a6");
+        if (name.Contains("Taguig", StringComparison.OrdinalIgnoreCase)) return ("T", "tk-line-yellow", "#ca8a04");
+        if (name.Contains("San Juan", StringComparison.OrdinalIgnoreCase)) return ("S", "tk-line-green", "#00933c");
+        if (name.Contains("COC", StringComparison.OrdinalIgnoreCase)) return ("C", "tk-line-purple", "#6b21a8");
+        if (name.Contains("Hasmin", StringComparison.OrdinalIgnoreCase)) return ("H", "tk-line-teal", "#0f766e");
+        var code = string.IsNullOrEmpty(name) ? "P" : name[0].ToString().ToUpperInvariant();
+        return (code, "tk-line-ink", "#0b0c0e");
+    }
+}
+
+<div class="row g-4 g-lg-5 align-items-center py-2">
+    <!-- =================================================================
+         LEFT COLUMN: TRANSIT HERO & LIVE WALLET PREVIEW
+         ================================================================= -->
+    <div class="col-lg-6">
+        <div class="tk-kicker mb-2">ALL PUP BRANCHES &bull; ZERO GOOGLE FORMS</div>
+
+        <h1 class="tk-page-title mb-3" style="font-size: clamp(2rem, 3.6vw, 2.8rem); line-height: 1.08;">
+            One transit pass for every PUP campus event.
+        </h1>
+
+        <p class="text-muted mb-4" style="font-size: 1rem; max-width: 48ch;">
+            Discover seminars, workshops, and performances across PUP branches with instant seat-locked reference codes.
+        </p>
+
+        <!-- Stacked Wallet Preview Deck -->
+        <div class="tk-wallet-deck mb-4" style="max-width: 490px;">
+            @if (peekEvents.Count >= 2)
+            {
+                <div class="tk-wallet-back tk-wallet-back-1">
+                    <span class="text-truncate me-2">@peekEvents[1].EventName</span>
+                    <span class="tk-mono flex-shrink-0" style="color: var(--tk-yellow); font-size: 0.74rem;">
+                        @peekEvents[1].StartDateTime.ToString("MMM dd").ToUpper()
+                    </span>
+                </div>
+            }
+            @if (peekEvents.Count >= 1)
+            {
+                <div class="tk-wallet-back tk-wallet-back-2">
+                    <span class="text-truncate me-2">@peekEvents[0].EventName</span>
+                    <span class="tk-mono flex-shrink-0" style="color: var(--tk-yellow); font-size: 0.74rem;">
+                        @peekEvents[0].StartDateTime.ToString("MMM dd").ToUpper()
+                    </span>
+                </div>
+            }
+
+            <div class="tk-wallet-front">
+                <svg class="tk-wallet-notch-svg" viewBox="0 0 400 28" preserveAspectRatio="none" aria-hidden="true">
+                    <path d="M 0 6 L 145 6 Q 200 26 255 6 L 400 6" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="1.5" stroke-dasharray="5 5" />
+                </svg>
+
+                <div class="d-flex justify-content-between align-items-center mb-4 mt-1">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="rounded-3 d-inline-flex align-items-center justify-content-center"
+                             style="width:46px;height:46px;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.28);">
+                            <i data-lucide="train-front" style="width:22px;height:22px;color:var(--tk-yellow);"></i>
+                        </div>
+                        <div>
+                            <div class="small" style="color: rgba(255,255,255,0.8);">Centralized Campus Wallet</div>
+                            <div class="fw-bold fs-5" style="letter-spacing: -0.015em;">
+                                @campuses.Count Branches &bull; Live Slots
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="rounded-circle d-inline-flex align-items-center justify-content-center"
+                         style="width:38px;height:38px;background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.25);">
+                        <i data-lucide="ticket" style="width:18px;height:18px;color:#fff;"></i>
+                    </div>
+                </div>
+
+                <div class="pt-3 d-flex justify-content-between align-items-center gap-2"
+                     style="border-top: 1px dashed rgba(255,255,255,0.32);">
+                    <span class="tk-pill" style="background:rgba(11,12,14,0.28);color:#fff;border:1px solid rgba(255,255,255,0.16);">
+                        INSTANT TXK-CODE
+                    </span>
+                    <span class="tk-mono small fw-semibold" style="color: var(--tk-yellow);">
+                        0 OVERBOOKINGS
+                    </span>
+                </div>
+            </div>
         </div>
 
-        @if (!ViewData.ModelState.IsValid)
-        {
-            <div class="alert alert-danger">
-                @Html.ValidationSummary(false)
-            </div>
-        }
-
-        <div class="row g-4">
-            <div class="col-md-5">
-                <div class="card shadow-sm h-100">
-                    <div class="card-header bg-dark text-white fw-semibold"> Login to Your Account </div>
-                    <div class="card-body">
-                        <form asp-action="Login" method="post">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="returnUrl" value="@returnUrl" />
-                            <div class="mb-3">
-                                <label class="form-label">PUP / Registered Email</label>
-                                <input type="email" name="email" class="form-control" value="@ViewBag.Email" required />
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">Passcode</label>
-                                <input type="password" name="passcode" class="form-control" required />
-                            </div>
-                            <button type="submit" class="btn btn-danger w-100"> Login </button>
-                        </form>
-                        <hr />
-                        <div class="small text-muted">
-                            <div class="fw-semibold text-dark mb-1">Seeded Demo Credentials:</div>
-                            <div>Student: <code>student.demo@iskolarngbayan.pup.edu.ph</code></div>
-                            <div>Organizer: <code>organizer.demo@iskolarngbayan.pup.edu.ph</code></div>
-                            <div>Passcode: <code>TixKo123</code></div>
+        <!-- Branch Mini Counter Cards -->
+        <div class="row g-2" style="max-width: 500px;">
+            @foreach (var c in highlightCampuses)
+            {
+                var st = GetBranchStyle(c.CampusName);
+                var count = publishedEvents.Count(e => e.Venue?.CampusId == c.CampusId);
+                <div class="col-6 col-sm-3">
+                    <div class="tk-branch-mini" style="border-top-color: @st.BorderColor;">
+                        <div class="d-flex align-items-center gap-2 mb-1">
+                            <span class="tk-line-circle tk-line-circle-sm @st.LineClass">@st.Code</span>
+                            <span class="small text-muted text-truncate" style="font-size:0.75rem;">@c.CampusName</span>
+                        </div>
+                        <div class="fw-bold small text-dark">
+                            @count @(count == 1 ? "Event" : "Events")
                         </div>
                     </div>
                 </div>
+            }
+        </div>
+    </div>
+
+    <!-- =================================================================
+         RIGHT COLUMN: FOLDER-TABBED STATION GATE AUTH CARD
+         ================================================================= -->
+    <div class="col-lg-6">
+        <section class="tk-folder">
+            <div class="tk-folder-head">
+                <span class="tk-folder-tab">
+                    <span class="tk-dot tk-dot-blue"></span>
+                    GATE 01 &bull; PASSENGER ACCESS
+                </span>
             </div>
 
-            <div class="col-md-7">
-                <div class="card shadow-sm h-100">
-                    <div class="card-header bg-danger text-white fw-semibold">Register New Pass</div>
-                    <div class="card-body">
-                        <form asp-action="Register" method="post">
-                            @Html.AntiForgeryToken()
-                            <div class="row g-3">
-<div class="col-md-6">
-<label class="form-label">Role</label>
-<select name="role" class="form-select">
-<option value="Student">Student Passenger</option>
-<option value="Organizer">Event Organizer</option>
-</select>
-</div>
-<div class="col-md-6">
-<label class="form-label">Campus</label>
-<select name="campusId" class="form-select">
-@foreach (var c in campuses)
-{
-<option value="@c.CampusId">@c.CampusName</option>
-}
-</select>
-</div>
-<div class="col-md-6">
-<label class="form-label">Email</label>
-<input type="email" name="email" class="form-control" value="@ViewBag.Email" required />
-</div>
-<div class="col-md-6">
-<label class="form-label">Passcode (min 6 chars, 1 digit)</label>
-<input type="password" name="passcode" class="form-control" required />
-</div>
-<div class="col-12 fw-semibold">Students</div>
-<div class="col-md-4">
-<label class="form-label">First Name</label>
-<input type="text" name="firstName" class="form-control" />
-</div>
-<div class="col-md-4">
-<label class="form-label">Middle Name</label>
-<input type="text" name="middleName" class="form-control" />
-</div>
-<div class="col-md-4">
-<label class="form-label">Last Name</label>
-<input type="text" name="lastName" class="form-control" />
-</div>
-<div class="col-md-4">
-<label class="form-label">Student Number</label>
-<input type="text" maxlength="20" placeholder="2023-00000-MN-0" name="studentNumber" class="form-control" />
-</div>
-<div class="col-md-4">
-<label class="form-label">Program</label>
-<input type="text" placeholder="BSCS" name="program" class="form-control" />
-</div>
-<div class="col-md-2">
-<label class="form-label">Year</label>
-<input type="number" min="1" max="6" value="1" name="yearLevel" class="form-control" />
-</div>
-<div class="col-md-2">
-<label class="form-label">Block</label>
-<input type="text" name="block" class="form-control" />
-</div>
-<div class="col-12 fw-semibold">Organizers</div>
-<div class="col-md-6">
-<label class="form-label">Organization Name</label>
-<input type="text" name="organizerName" class="form-control" />
-</div>
-<div class="col-md-6">
-<label class="form-label">College</label>
-<input type="text" name="college" class="form-control" />
-</div>
-</div>
-                            <button type="submit" class="btn btn-dark w-100 mt-4">Issue Pass & Continue</button>
-                        </form>
+            <div class="tk-folder-body overflow-hidden">
+                <div class="p-4">
+                    <!-- Card Header -->
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                        <div>
+                            <h2 class="fw-bold mb-1" style="font-size: 1.5rem; letter-spacing: -0.02em;">Station Gate</h2>
+                            <div class="small text-muted">Sign in or issue a new campus pass</div>
+                        </div>
+                        <span class="tk-pill tk-pill-primary" id="gateRoleBadge">STUDENT</span>
+                    </div>
+
+                    @if (!ViewData.ModelState.IsValid)
+                    {
+                        <div class="tk-alert tk-alert-danger py-2 px-3 mb-3">
+                            <div class="small">
+                                @Html.ValidationSummary(false)
+                            </div>
+                        </div>
+                    }
+
+                    <!-- Role Toggle Pill -->
+                    <div class="tk-role-switch mb-3" role="group" aria-label="Select account role">
+                        <button type="button" class="tk-role-btn active" data-gate-role="Student">
+                            <i data-lucide="graduation-cap" style="width:16px;height:16px;"></i>
+                            PUP Student
+                        </button>
+                        <button type="button" class="tk-role-btn" data-gate-role="Organizer">
+                            <i data-lucide="megaphone" style="width:16px;height:16px;"></i>
+                            Event Organizer
+                        </button>
+                    </div>
+
+                    <!-- Action Tabs -->
+                    <div class="tk-underline-tabs mb-4" role="tablist">
+                        <button type="button" class="tk-underline-tab active" data-gate-tab="login">Sign In</button>
+                        <button type="button" class="tk-underline-tab" data-gate-tab="register">Issue New Pass</button>
+                    </div>
+
+                    <!-- =====================================================
+                         PANEL 1: SIGN IN FORM
+                         ===================================================== -->
+                    <form asp-action="Login" method="post" id="gateLoginPanel">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+
+                        <div class="mb-3">
+                            <label class="tk-label" for="loginEmail" id="loginEmailLabel">PUP Webmail</label>
+                            <div class="tk-input-icon-wrap">
+                                <i data-lucide="mail" class="tk-input-icon"></i>
+                                <input type="email"
+                                       id="loginEmail"
+                                       name="email"
+                                       class="tk-input"
+                                       value="@ViewBag.Email"
+                                       placeholder="student.demo@iskolarngbayan.pup.edu.ph"
+                                       required />
+                            </div>
+                            <div class="small text-muted mt-1" id="loginEmailHint">
+                                Verified @@iskolarngbayan.pup.edu.ph unlocks cross-branch passes.
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label class="tk-label mb-0" for="loginPasscode">Passcode</label>
+                                <button type="button"
+                                        id="forgotPassBtn"
+                                        class="btn btn-link p-0 small fw-semibold text-decoration-none"
+                                        style="color: var(--tk-blue); font-size: 0.78rem;">
+                                    Forgot passcode?
+                                </button>
+                            </div>
+                            <div class="tk-input-icon-wrap">
+                                <i data-lucide="lock" class="tk-input-icon"></i>
+                                <input type="password"
+                                       id="loginPasscode"
+                                       name="passcode"
+                                       class="tk-input pe-5"
+                                       placeholder="Enter your passcode"
+                                       required />
+                                <button type="button"
+                                        class="tk-input-action"
+                                        data-toggle-password="loginPasscode"
+                                        aria-label="Toggle passcode visibility">
+                                    <i data-lucide="eye" style="width:16px;height:16px;"></i>
+                                </button>
+                            </div>
+                            <div id="forgotPassNote" class="small mt-2 d-none" style="color: var(--tk-blue);">
+                                Contact your PUP campus IT desk or try one of the seeded demo accounts below.
+                            </div>
+                        </div>
+
+                        <button type="submit" class="tk-btn tk-btn-primary w-100 justify-content-between py-3 px-4 mb-3">
+                            <span id="loginSubmitLabel">Enter Departure Board</span>
+                            <i data-lucide="arrow-right" style="width:17px;height:17px;"></i>
+                        </button>
+
+                        <!-- Quick-Fill Seeded Demo Credentials -->
+                        <div class="p-3 rounded-3" style="background: rgba(245, 247, 250, 0.85); border: 1px solid rgba(199, 205, 216, 0.55);">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <span class="tk-kicker-muted" style="font-size:0.66rem;">DEMO QUICK-FILL</span>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <button type="button"
+                                            class="tk-demo-chip"
+                                            data-demo-role="Student"
+                                            data-demo-email="student.demo@iskolarngbayan.pup.edu.ph">
+                                        <span class="tk-dot tk-dot-blue"></span>
+                                        Student Demo
+                                    </button>
+                                    <button type="button"
+                                            class="tk-demo-chip"
+                                            data-demo-role="Organizer"
+                                            data-demo-email="organizer.demo@iskolarngbayan.pup.edu.ph">
+                                        <span class="tk-dot tk-dot-green"></span>
+                                        Organizer Demo
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+
+                    <!-- =====================================================
+                         PANEL 2: ISSUE NEW PASS (REGISTER) FORM
+                         ===================================================== -->
+                    <form asp-action="Register" method="post" id="gateRegisterPanel" class="d-none">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="role" id="registerRoleInput" value="Student" />
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="tk-label" for="regEmail" id="regEmailLabel">PUP Webmail</label>
+                                <input type="email"
+                                       id="regEmail"
+                                       name="email"
+                                       class="tk-input"
+                                       value="@ViewBag.Email"
+                                       placeholder="name@iskolarngbayan.pup.edu.ph"
+                                       required />
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="tk-label" for="regCampus">Home Campus Branch</label>
+                                <select id="regCampus" name="campusId" class="tk-select" required>
+                                    @foreach (var c in campuses)
+                                    {
+                                        <option value="@c.CampusId">@c.CampusName</option>
+                                    }
+                                </select>
+                            </div>
+
+                            <div class="col-12">
+                                <label class="tk-label" for="regPasscode">Passcode <span class="text-muted fw-normal">(min 6 chars, 1 digit)</span></label>
+                                <div class="tk-input-icon-wrap">
+                                    <i data-lucide="lock" class="tk-input-icon"></i>
+                                    <input type="password"
+                                           id="regPasscode"
+                                           name="passcode"
+                                           class="tk-input pe-5"
+                                           placeholder="Create a secure passcode"
+                                           minlength="6"
+                                           required />
+                                    <button type="button"
+                                            class="tk-input-action"
+                                            data-toggle-password="regPasscode"
+                                            aria-label="Toggle passcode visibility">
+                                        <i data-lucide="eye" style="width:16px;height:16px;"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Student-Specific Fields -->
+                        <div id="studentRegisterFields" class="row g-3 mt-1">
+                            <div class="col-md-4">
+                                <label class="tk-label" for="regFirstName">First Name</label>
+                                <input type="text" id="regFirstName" name="firstName" class="tk-input" placeholder="Juan" required />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="tk-label" for="regMiddleName">Middle Name</label>
+                                <input type="text" id="regMiddleName" name="middleName" class="tk-input" placeholder="Optional" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="tk-label" for="regLastName">Last Name</label>
+                                <input type="text" id="regLastName" name="lastName" class="tk-input" placeholder="Dela Cruz" required />
+                            </div>
+
+                            <div class="col-md-5">
+                                <label class="tk-label" for="regStudentNo">Student Number</label>
+                                <input type="text" id="regStudentNo" maxlength="20" name="studentNumber" class="tk-input tk-mono" placeholder="2023-00000-MN-0" required />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="tk-label" for="regProgram">Program</label>
+                                <input type="text" id="regProgram" name="program" class="tk-input" placeholder="BSCS" required />
+                            </div>
+                            <div class="col-6 col-md-2">
+                                <label class="tk-label" for="regYear">Year</label>
+                                <input type="number" id="regYear" min="1" max="6" value="1" name="yearLevel" class="tk-input" required />
+                            </div>
+                            <div class="col-6 col-md-2">
+                                <label class="tk-label" for="regBlock">Block</label>
+                                <input type="text" id="regBlock" name="block" class="tk-input" placeholder="1" required />
+                            </div>
+                        </div>
+
+                        <!-- Organizer-Specific Fields -->
+                        <div id="organizerRegisterFields" class="row g-3 mt-1 d-none">
+                            <div class="col-md-6">
+                                <label class="tk-label" for="regOrgName">Organization Name</label>
+                                <input type="text" id="regOrgName" name="organizerName" class="tk-input" placeholder="CCIS Student Council" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="tk-label" for="regCollege">College / Office</label>
+                                <input type="text" id="regCollege" name="college" class="tk-input" placeholder="College of Computer & Info. Sciences" />
+                            </div>
+                        </div>
+
+                        <button type="submit" class="tk-btn tk-btn-primary w-100 justify-content-between py-3 px-4 mt-4">
+                            <span id="registerSubmitLabel">Issue Iskolar Pass</span>
+                            <i data-lucide="arrow-right" style="width:17px;height:17px;"></i>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Perforated Footer -->
+                <div class="tk-perf-h"></div>
+
+                <div class="px-4 py-3 d-flex justify-content-between align-items-center"
+                     style="background: rgba(245, 247, 250, 0.72);">
+                    <span class="tk-kicker-muted">GATE 01 &bull; INSTANT SEAT LOCK</span>
+                    <div class="tk-barcode" aria-hidden="true">
+                        <span style="width:3px;"></span><span style="width:1px;"></span>
+                        <span style="width:2px;"></span><span style="width:4px;"></span>
+                        <span style="width:1px;"></span><span style="width:3px;"></span>
+                        <span style="width:2px;"></span><span style="width:1px;"></span>
+                        <span style="width:3px;"></span><span style="width:2px;"></span>
                     </div>
                 </div>
             </div>
-        </div>
+        </section>
     </div>
 </div>
+
+@section Scripts {
+<script>
+    (function () {
+        const roleBtns = document.querySelectorAll('[data-gate-role]');
+        const tabBtns = document.querySelectorAll('[data-gate-tab]');
+        const loginPanel = document.getElementById('gateLoginPanel');
+        const registerPanel = document.getElementById('gateRegisterPanel');
+        const roleBadge = document.getElementById('gateRoleBadge');
+        const roleInput = document.getElementById('registerRoleInput');
+
+        const loginEmailLabel = document.getElementById('loginEmailLabel');
+        const loginEmailInput = document.getElementById('loginEmail');
+        const loginEmailHint = document.getElementById('loginEmailHint');
+        const loginSubmitLabel = document.getElementById('loginSubmitLabel');
+        const regEmailLabel = document.getElementById('regEmailLabel');
+        const registerSubmitLabel = document.getElementById('registerSubmitLabel');
+
+        const studentFields = document.getElementById('studentRegisterFields');
+        const organizerFields = document.getElementById('organizerRegisterFields');
+        const studentRequiredIds = ['regFirstName', 'regLastName', 'regStudentNo', 'regProgram', 'regYear', 'regBlock'];
+        const organizerRequiredIds = ['regOrgName', 'regCollege'];
+
+        function setRole(role) {
+            const isOrg = role === 'Organizer';
+            roleBtns.forEach(btn => btn.classList.toggle('active', btn.dataset.gateRole === role));
+
+            roleInput.value = role;
+            roleBadge.textContent = isOrg ? 'ORGANIZER' : 'STUDENT';
+            roleBadge.className = 'tk-pill ' + (isOrg ? 'tk-pill-danger' : 'tk-pill-primary');
+
+            loginEmailLabel.textContent = isOrg ? 'Organizer Email' : 'PUP Webmail';
+            loginEmailInput.placeholder = isOrg
+                ? 'organizer.demo@iskolarngbayan.pup.edu.ph'
+                : 'student.demo@iskolarngbayan.pup.edu.ph';
+            loginEmailHint.textContent = isOrg
+                ? 'Colleges, student organizations, and verified campus partners.'
+                : 'Verified @@iskolarngbayan.pup.edu.ph unlocks cross-branch passes.';
+            loginSubmitLabel.textContent = isOrg ? 'Open Control Tower' : 'Enter Departure Board';
+
+            regEmailLabel.textContent = isOrg ? 'Organizer Email' : 'PUP Webmail';
+            registerSubmitLabel.textContent = isOrg ? 'Register Organizer Station' : 'Issue Iskolar Pass';
+
+            studentFields.classList.toggle('d-none', isOrg);
+            organizerFields.classList.toggle('d-none', !isOrg);
+
+            studentRequiredIds.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.required = !isOrg;
+            });
+            organizerRequiredIds.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.required = isOrg;
+            });
+        }
+
+        function setTab(tab) {
+            const isRegister = tab === 'register';
+            tabBtns.forEach(btn => btn.classList.toggle('active', btn.dataset.gateTab === tab));
+            loginPanel.classList.toggle('d-none', isRegister);
+            registerPanel.classList.toggle('d-none', !isRegister);
+        }
+
+        roleBtns.forEach(btn => btn.addEventListener('click', () => setRole(btn.dataset.gateRole)));
+        tabBtns.forEach(btn => btn.addEventListener('click', () => setTab(btn.dataset.gateTab)));
+
+        document.querySelectorAll('[data-demo-email]').forEach(chip => {
+            chip.addEventListener('click', () => {
+                setRole(chip.dataset.demoRole);
+                setTab('login');
+                loginEmailInput.value = chip.dataset.demoEmail;
+                document.getElementById('loginPasscode').value = 'TixKo123';
+            });
+        });
+
+        const forgotBtn = document.getElementById('forgotPassBtn');
+        const forgotNote = document.getElementById('forgotPassNote');
+        if (forgotBtn && forgotNote) {
+            forgotBtn.addEventListener('click', () => forgotNote.classList.toggle('d-none'));
+        }
+
+        setRole('Student');
+        setTab('login');
+    })();
+</script>
+}

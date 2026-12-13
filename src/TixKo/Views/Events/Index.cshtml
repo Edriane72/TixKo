@@ -1,37 +1,280 @@
 @model IEnumerable<TixKo.Models.Event>
 @{
     ViewData["Title"] = "Departure Board";
+    var events = Model.ToList();
     var search = Context.Request.Query["search"].ToString();
     var branch = Context.Request.Query["branch"].ToString();
     var category = Context.Request.Query["category"].ToString();
     var date = Context.Request.Query["date"].ToString();
-    var campuses = ViewBag.Campuses as IEnumerable<Campus> ?? Enumerable.Empty<Campus>();
-    var categories = ViewBag.Categories as IEnumerable<TixKo.Models.Category> ?? Enumerable.Empty<TixKo.Models.Category>();
+    var mode = Context.Request.Query["mode"].ToString();
+    var modeRoute = string.IsNullOrEmpty(mode) ? null : mode;
+
+    var campuses = (ViewBag.Campuses as IEnumerable<Campus> ?? Enumerable.Empty<Campus>()).ToList();
+    var categories = (ViewBag.Categories as IEnumerable<TixKo.Models.Category> ?? Enumerable.Empty<TixKo.Models.Category>()).ToList();
+
+    var isAllBranch = string.IsNullOrWhiteSpace(branch) || branch.Equals("All", StringComparison.OrdinalIgnoreCase);
+    var hasActiveFilters = !string.IsNullOrWhiteSpace(search) || !isAllBranch || !string.IsNullOrWhiteSpace(category) || !string.IsNullOrWhiteSpace(date);
+
+    var featured = events.FirstOrDefault();
+    var primaryCampuses = campuses.Take(3).ToList();
+    var extraCampuses = campuses.Skip(3).ToList();
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <div>
-        <h2 class="fw-bold mb-0">PUP Event Departure Board</h2>
-        <small class="text-muted">Live campus event schedules and seat availability</small>
-    </div>
-</div>
+@functions {
+    private static (string Code, string Subtitle, string ColorKey, string TextColor) GetCampusMeta(string? campusName)
+    {
+        var name = campusName?.Trim() ?? string.Empty;
+        if (name.Contains("Sta. Mesa", StringComparison.OrdinalIgnoreCase))
+            return ("M", "Main Concourse", "red", "#c81e17");
+        if (name.Contains("CEA", StringComparison.OrdinalIgnoreCase))
+            return ("E", "Engineering Wing", "blue", "#0039a6");
+        if (name.Contains("Quezon", StringComparison.OrdinalIgnoreCase))
+            return ("Q", "North Campus", "blue", "#0039a6");
+        if (name.Contains("Taguig", StringComparison.OrdinalIgnoreCase))
+            return ("T", "South Campus", "yellow", "#9a5b00");
+        if (name.Contains("San Juan", StringComparison.OrdinalIgnoreCase))
+            return ("S", "Metro East Line", "green", "#007a32");
+        if (name.Contains("COC", StringComparison.OrdinalIgnoreCase))
+            return ("C", "Communications Hub", "purple", "#6b21a8");
+        if (name.Contains("Hasmin", StringComparison.OrdinalIgnoreCase))
+            return ("H", "Hospitality Campus", "teal", "#0f766e");
 
-<form method="get" asp-action="Index" class="card card-body shadow-sm mb-4">
+        var code = string.IsNullOrEmpty(name) ? "P" : name[0].ToString().ToUpperInvariant();
+        return (code, "PUP Campus Line", "ink", "#0b0c0e");
+    }
+
+    private static string GetCategoryTabClass(string? categoryName)
+    {
+        var name = categoryName?.Trim() ?? string.Empty;
+        if (name.Contains("Tech", StringComparison.OrdinalIgnoreCase) || name.Contains("Workshop", StringComparison.OrdinalIgnoreCase))
+            return "tab-solid-blue";
+        if (name.Contains("Culture", StringComparison.OrdinalIgnoreCase) || name.Contains("Performance", StringComparison.OrdinalIgnoreCase) || name.Contains("Arts", StringComparison.OrdinalIgnoreCase))
+            return "tab-solid-red";
+        if (name.Contains("Org", StringComparison.OrdinalIgnoreCase) || name.Contains("Council", StringComparison.OrdinalIgnoreCase) || name.Contains("Design", StringComparison.OrdinalIgnoreCase))
+            return "tab-solid-green";
+        if (name.Contains("Sports", StringComparison.OrdinalIgnoreCase))
+            return "tab-solid-yellow";
+        return "tab-solid-ink";
+    }
+}
+
+<!-- =====================================================================
+     SECTION 1: FEATURED EXPRESS PASS HERO
+     ===================================================================== -->
+@if (featured != null)
+{
+    var fTotal = featured.TicketTypes.Sum(t => t.QuantityTotal);
+    var fBooked = featured.Registrations.Count(r => r.RegistrationStatus != RegistrationStatus.Cancelled);
+    var fRemaining = Math.Max(0, fTotal - fBooked);
+    var fMinPrice = featured.TicketTypes.Any() ? featured.TicketTypes.Min(t => t.Price) : 0m;
+    var fCode = $"TXK-{featured.StartDateTime.Year}-{featured.EventId:D4}";
+    var fCampus = featured.Venue?.Campus?.CampusName ?? "All Lines";
+
+    <section class="tk-card d-flex flex-column flex-lg-row overflow-hidden mb-4">
+        <!-- Left Ticket Details -->
+        <div class="p-4 p-md-4 flex-grow-1 d-flex flex-column justify-content-between">
+            <div>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <span class="tk-pill tk-pill-red-solid">
+                        <i data-lucide="star" style="width:13px;height:13px;"></i>
+                        Featured Express &bull; @fCampus
+                    </span>
+                    <span class="tk-mono small text-muted">PASS #@fCode</span>
+                </div>
+
+                <h1 class="tk-page-title mb-2" style="font-size: clamp(1.6rem, 2.8vw, 2.15rem);">
+                    @featured.EventName
+                </h1>
+                <p class="text-muted mb-4" style="max-width: 60ch; font-size: 0.95rem;">
+                    @featured.EventDescription
+                </p>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <a asp-action="Details"
+                   asp-route-id="@featured.EventId"
+                   asp-route-mode="@modeRoute"
+                   class="tk-btn tk-btn-primary">
+                    <i data-lucide="ticket" style="width:16px;height:16px;"></i>
+                    @(fMinPrice == 0 ? "Reserve Free Seat" : $"Reserve Seat \u2022 \u20b1{fMinPrice:N0}")
+                </a>
+
+                <span class="tk-pill tk-pill-primary py-2 px-3">
+                    @featured.StartDateTime.ToString("MMM dd") &bull; @fRemaining seats left
+                </span>
+
+                @if (!string.IsNullOrWhiteSpace(featured.Venue?.VenueName))
+                {
+                    <span class="tk-mono small text-muted ms-1 d-inline-flex align-items-center gap-1">
+                        <i data-lucide="map-pin" style="width:14px;height:14px;"></i>
+                        @featured.Venue.VenueName
+                    </span>
+                }
+            </div>
+        </div>
+
+        <!-- Perforated Divider -->
+        <div class="tk-perf-v d-none d-lg-block"></div>
+        <div class="tk-perf-h d-block d-lg-none"></div>
+
+        <!-- Right Stub Preview -->
+        <div class="tk-express-stub p-4 d-flex flex-column justify-content-between gap-3">
+            <div class="tk-ticket-art" style="min-height: 118px;">
+                <div class="d-flex align-items-center gap-2 position-relative" style="z-index:1;">
+                    <i data-lucide="ticket" style="width:20px;height:20px;color:var(--tk-yellow);flex-shrink:0;"></i>
+                    <span class="tk-mono small fw-semibold text-truncate" style="max-width: 210px;">@featured.EventName</span>
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-end">
+                <div>
+                    <div class="tk-kicker-muted" style="font-size:0.66rem;">ADMIT ONE</div>
+                    <div class="fw-bold" style="font-size:0.95rem;">
+                        @(fMinPrice == 0 ? "Free Student Pass" : $"Passes from \u20b1{fMinPrice:N0}")
+                    </div>
+                </div>
+
+                <button type="button"
+                        class="btn btn-light border rounded-3 d-inline-flex align-items-center justify-content-center"
+                        style="width:40px;height:40px;"
+                        aria-label="Preview express pass QR code"
+                        title="Preview Express Pass QR"
+                        data-tk-qr-code="@fCode"
+                        data-tk-qr-title="@featured.EventName"
+                        data-tk-qr-meta="@($"{featured.Venue?.VenueName ?? fCampus} \u2022 {featured.StartDateTime:MMM dd, hh:mm tt}")">
+                    <i data-lucide="qr-code" style="width:20px;height:20px;"></i>
+                </button>
+            </div>
+        </div>
+    </section>
+}
+
+<!-- =====================================================================
+     SECTION 2: BROWSE BY CAMPUS FOLDER
+     ===================================================================== -->
+<section class="mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h2 class="tk-section-title">Browse by Campus Folder</h2>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            @foreach (var extra in extraCampuses)
+            {
+                var meta = GetCampusMeta(extra.CampusName);
+                var isExtraActive = branch.Equals(extra.CampusName, StringComparison.OrdinalIgnoreCase);
+                <a asp-action="Index"
+                   asp-route-branch="@extra.CampusName"
+                   asp-route-search="@search"
+                   asp-route-category="@category"
+                   asp-route-date="@date"
+                   asp-route-mode="@modeRoute"
+                   class="tk-campus-chip @(isExtraActive ? "active" : "")">
+                    <span class="tk-dot tk-dot-@meta.ColorKey"></span>
+                    <span>@meta.Code &bull; @extra.CampusName</span>
+                </a>
+            }
+            <span class="tk-kicker-muted ms-1 d-none d-md-inline">SELECT A LINE TO FILTER TICKETS</span>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        @foreach (var c in primaryCampuses)
+        {
+            var meta = GetCampusMeta(c.CampusName);
+            var isSelected = branch.Equals(c.CampusName, StringComparison.OrdinalIgnoreCase);
+            var countOnBoard = events.Count(e => e.Venue?.Campus?.CampusName == c.CampusName);
+
+            <div class="col-6 col-lg-3">
+                <a asp-action="Index"
+                   asp-route-branch="@c.CampusName"
+                   asp-route-search="@search"
+                   asp-route-category="@category"
+                   asp-route-date="@date"
+                   asp-route-mode="@modeRoute"
+                   class="text-decoration-none tk-folder h-100 @(isSelected ? "tk-folder-active" : "")">
+                    <div class="tk-folder-head">
+                        <span class="tk-folder-tab @(isSelected ? "tab-solid-blue" : "")">
+                            <span class="tk-dot @(isSelected ? "bg-warning" : $"tk-dot-{meta.ColorKey}")"></span>
+                            @meta.Code &bull; LINE
+                        </span>
+                    </div>
+                    <div class="tk-folder-body tk-card-hover p-3 h-100">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <span class="tk-line-circle tk-line-@meta.ColorKey">@meta.Code</span>
+                            @if (isAllBranch || isSelected)
+                            {
+                                <span class="tk-pill @(meta.ColorKey == "red" ? "tk-pill-danger" : meta.ColorKey == "yellow" ? "tk-pill-warning" : meta.ColorKey == "green" ? "tk-pill-success" : "tk-pill-primary")">
+                                    @countOnBoard @(countOnBoard == 1 ? "event" : "events")
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="tk-pill tk-pill-muted">Filter</span>
+                            }
+                        </div>
+                        <div class="fw-bold text-dark" style="font-size:1rem;">@c.CampusName</div>
+                        <div class="small text-muted">@meta.Subtitle</div>
+                    </div>
+                </a>
+            </div>
+        }
+
+        <!-- ALL PUP Branches Card -->
+        <div class="col-6 col-lg-3">
+            <a asp-action="Index"
+               asp-route-branch="All"
+               asp-route-search="@search"
+               asp-route-category="@category"
+               asp-route-date="@date"
+               asp-route-mode="@modeRoute"
+               class="text-decoration-none tk-folder h-100 @(isAllBranch ? "tk-folder-active" : "")">
+                <div class="tk-folder-head">
+                    <span class="tk-folder-tab @(isAllBranch ? "tab-solid-blue" : "")">
+                        <span class="tk-dot" style="background: var(--tk-yellow);"></span>
+                        ALL PUP
+                    </span>
+                </div>
+                <div class="tk-folder-body tk-card-hover p-3 h-100">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="tk-line-circle tk-line-ink">*</span>
+                        <span class="tk-pill tk-pill-primary">
+                            @events.Count @(events.Count == 1 ? "event" : "events")
+                        </span>
+                    </div>
+                    <div class="fw-bold text-dark" style="font-size:1rem;">All Branches</div>
+                    <div class="small fw-medium" style="color: var(--tk-blue);">@campuses.Count Active Lines</div>
+                </div>
+            </a>
+        </div>
+    </div>
+</section>
+
+<!-- =====================================================================
+     COMPACT CATEGORY & DATE FILTER BAR
+     ===================================================================== -->
+<form method="get" asp-action="Index" class="tk-filter-bar p-3 mb-4">
+    @if (!string.IsNullOrEmpty(mode))
+    {
+        <input type="hidden" name="mode" value="@mode" />
+    }
     <div class="row g-2 align-items-center">
         <div class="col-md-4">
-            <input type="text" name="search" value="@search" class="form-control" placeholder="Search title, venue, or keyword..." />
+            <input type="text"
+                   name="search"
+                   value="@search"
+                   class="tk-input py-2"
+                   placeholder="Filter by title, venue, or keyword..." />
         </div>
-        <div class="col-md-3">
-            <select name="branch" class="form-select">
-                <option value="All">All Campus Lines</option>
+        <div class="col-6 col-md-3">
+            <select name="branch" class="tk-select py-2">
+                <option value="All" selected="@isAllBranch">All Campus Lines</option>
                 @foreach (var c in campuses)
                 {
                     <option value="@c.CampusName" selected="@(branch == c.CampusName)">@c.CampusName</option>
                 }
             </select>
         </div>
-        <div class="col-md-2">
-            <select name="category" class="form-select">
+        <div class="col-6 col-md-2">
+            <select name="category" class="tk-select py-2">
                 <option value="">All Categories</option>
                 @foreach (var cat in categories)
                 {
@@ -39,52 +282,176 @@
                 }
             </select>
         </div>
-        <div class="col-md-2">
-            <input type="date" name="date" value="@date" class="form-control" />
+        <div class="col-7 col-md-2">
+            <input type="date" name="date" value="@date" class="tk-input py-2" aria-label="Filter by date" />
         </div>
-        <div class="col-md-1 d-grid">
-            <button type="submit" class="btn btn-danger">Filter</button>
+        <div class="col-5 col-md-1 d-flex gap-1">
+            <button type="submit" class="tk-btn tk-btn-primary tk-btn-sm w-100" title="Apply filters">
+                Filter
+            </button>
         </div>
     </div>
+
+    @if (hasActiveFilters)
+    {
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2 pt-2 border-top" style="border-color: rgba(199,205,216,0.5) !important;">
+            <div class="d-flex flex-wrap align-items-center gap-2 small text-muted">
+                <span class="tk-mono" style="font-size:0.72rem;">ACTIVE FILTERS:</span>
+                @if (!string.IsNullOrWhiteSpace(search))
+                {
+                    <span class="tk-pill tk-pill-muted">"@search"</span>
+                }
+                @if (!isAllBranch)
+                {
+                    <span class="tk-pill tk-pill-primary">@branch</span>
+                }
+                @if (!string.IsNullOrWhiteSpace(category))
+                {
+                    <span class="tk-pill tk-pill-warning">@category</span>
+                }
+                @if (!string.IsNullOrWhiteSpace(date))
+                {
+                    <span class="tk-pill tk-pill-success">@date</span>
+                }
+            </div>
+            <a asp-action="Index" asp-route-mode="@modeRoute" class="small fw-semibold text-decoration-none" style="color: var(--tk-red);">
+                Clear all
+            </a>
+        </div>
+    }
 </form>
 
-@if (!Model.Any())
-{
-    <div class="alert alert-secondary">No published events match your current departure filters.</div>
-}
-else
-{
-    <div class="row g-4">
-        @foreach (var ev in Model)
-        {
-            var totalSeats = ev.TicketTypes.Sum(t => t.QuantityTotal);
-            var bookedSeats = ev.Registrations.Count(r => r.RegistrationStatus != RegistrationStatus.Cancelled);
-            var remaining = Math.Max(0, totalSeats - bookedSeats);
-
-            <div class="col-md-6 col-lg-4">
-                <div class="card shadow-sm h-100">
-                    <div class="card-header d-flex justify-content-between align-items-center bg-dark text-white">
-                        <span class="badge bg-danger">@ev.Venue?.Campus?.CampusName</span>
-                        <small>@ev.StartDateTime.ToString("MMM dd, yyyy")</small>
-                    </div>
-                    <div class="card-body d-flex flex-column">
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                            @if (ev.Category != null)
-                            {
-                                <span class="text-uppercase text-muted small fw-semibold">@ev.Category.CategoryName</span>
-                            }
-                        </div>
-                        <h5 class="card-title fw-bold">@ev.EventName</h5>
-                        <p class="card-text text-muted small flex-grow-1">@ev.EventDescription</p>
-                        <div class="small mb-3">
-                            <div><strong>Platform / Venue:</strong> @ev.Venue?.VenueName</div>
-                            <div><strong>Time:</strong> @ev.StartDateTime.ToString("h:mm tt") - @ev.EndDateTime.ToString("h:mm tt")</div>
-                            <div><strong>Remaining Seats:</strong> @remaining / @totalSeats</div>
-                        </div>
-                        <a asp-action="Details" asp-route-id="@ev.EventId" class="btn btn-outline-danger w-100">View Platform & Book</a>
-                    </div>
-                </div>
-            </div>
-        }
+<!-- =====================================================================
+     SECTION 3: UPCOMING CAMPUS TICKETS GRID
+     ===================================================================== -->
+<section class="mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="tk-section-title">Upcoming Campus Tickets</h2>
+        <span class="tk-kicker-muted">SHOWING @events.Count @(events.Count == 1 ? "EVENT" : "EVENTS")</span>
     </div>
-}
+
+    @if (!events.Any())
+    {
+        <div class="tk-card p-5 text-center">
+            <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3"
+                 style="width:54px;height:54px;background:var(--tk-blue-container);color:var(--tk-blue);">
+                <i data-lucide="train-front" style="width:26px;height:26px;"></i>
+            </div>
+            <h5 class="fw-bold mb-1">No departures match your filters</h5>
+            <p class="text-muted small mb-3">
+                Try switching to All Branches or clearing your search and date filters.
+            </p>
+            <a asp-action="Index" asp-route-mode="@modeRoute" class="tk-btn tk-btn-primary tk-btn-sm">
+                Show All PUP Events
+            </a>
+        </div>
+    }
+    else
+    {
+        <div class="row g-4">
+            @foreach (var ev in events)
+            {
+                var totalSeats = ev.TicketTypes.Sum(t => t.QuantityTotal);
+                var bookedSeats = ev.Registrations.Count(r => r.RegistrationStatus != RegistrationStatus.Cancelled);
+                var remaining = Math.Max(0, totalSeats - bookedSeats);
+                var campusMeta = GetCampusMeta(ev.Venue?.Campus?.CampusName);
+                var tabClass = GetCategoryTabClass(ev.Category?.CategoryName);
+                var seatPillClass = remaining == 0 ? "tk-pill-danger" : remaining <= 15 ? "tk-pill-warning" : "tk-pill-success";
+
+                <div class="col-md-6 col-lg-4">
+                    <article class="tk-folder h-100">
+                        <div class="tk-folder-head">
+                            <span class="tk-folder-tab @tabClass">
+                                @(ev.Category?.CategoryName ?? "Campus Event")
+                            </span>
+                            <span class="tk-mono small text-muted pb-1 pe-1" style="font-size:0.72rem;">
+                                @ev.StartDateTime.ToString("MMM dd").ToUpper() &bull; #@ev.EventId.ToString("D3")
+                            </span>
+                        </div>
+
+                        <div class="tk-folder-body tk-card-hover d-flex flex-column h-100 overflow-hidden">
+                            <div class="p-3 pb-2">
+                                <div class="tk-ticket-art" style="min-height: 112px;">
+                                    <div class="d-flex align-items-center gap-2 position-relative px-2" style="z-index:1;">
+                                        <i data-lucide="ticket" style="width:18px;height:18px;color:var(--tk-yellow);flex-shrink:0;"></i>
+                                        <span class="tk-mono small fw-semibold text-truncate" style="max-width: 230px;">@ev.EventName</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="px-3 pt-2 pb-3 d-flex flex-column flex-grow-1">
+                                <div class="tk-mono fw-semibold mb-1" style="font-size:0.74rem;color:@campusMeta.TextColor;">
+                                    @(ev.Venue?.Campus?.CampusName ?? "PUP Campus") &bull; @ev.StartDateTime.ToString("hh:mm tt")
+                                </div>
+
+                                <h3 class="fw-bold mb-1" style="font-size:1.05rem;line-height:1.3;">
+                                    @ev.EventName
+                                </h3>
+
+                                <p class="text-muted small tk-line-clamp-2 mb-2 flex-grow-1">
+                                    @ev.EventDescription
+                                </p>
+
+                                <div class="small text-muted d-flex align-items-center gap-1">
+                                    <i data-lucide="map-pin" style="width:13px;height:13px;flex-shrink:0;"></i>
+                                    <span class="text-truncate">@(ev.Venue?.VenueName ?? "TBA Venue")</span>
+                                </div>
+                            </div>
+
+                            <div class="tk-perf-h"></div>
+
+                            <div class="p-3 d-flex justify-content-between align-items-center gap-2">
+                                <span class="tk-pill @seatPillClass">
+                                    @(remaining == 0 ? "Sold out" : $"{remaining} seats left")
+                                </span>
+
+                                <a asp-action="Details"
+                                   asp-route-id="@ev.EventId"
+                                   asp-route-mode="@modeRoute"
+                                   class="tk-btn tk-btn-primary tk-btn-sm">
+                                    Get Ticket
+                                </a>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+            }
+        </div>
+    }
+</section>
+
+<!-- =====================================================================
+     SECTION 4: ISKOLAR TICKET PUNCH CARD STRIP
+     ===================================================================== -->
+<section class="tk-card p-3 p-md-4 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mt-2">
+    <div class="d-flex align-items-center gap-3">
+        <div class="d-inline-flex align-items-center justify-content-center rounded-3 flex-shrink-0"
+             style="width:44px;height:44px;background:var(--tk-blue);color:#fff;">
+            <i data-lucide="ticket" style="width:22px;height:22px;"></i>
+        </div>
+        <div>
+            <div class="fw-bold" style="font-size:0.98rem;">Iskolar Ticket Punch Card</div>
+            <div class="small text-muted">
+                Centralized PUP event passes across all branches &bull; Instant TXK reference codes with zero overbooking
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex align-items-center gap-2">
+        <span class="tk-punch-stamp" style="background:var(--tk-green);" title="Stamp 1">
+            <i data-lucide="check" style="width:16px;height:16px;"></i>
+        </span>
+        <span class="tk-punch-stamp" style="background:var(--tk-red);" title="Stamp 2">
+            <i data-lucide="check" style="width:16px;height:16px;"></i>
+        </span>
+        <span class="tk-punch-stamp" style="background:var(--tk-blue);" title="Stamp 3">
+            <i data-lucide="check" style="width:16px;height:16px;"></i>
+        </span>
+        <span class="tk-punch-stamp" style="background:var(--tk-yellow);color:var(--tk-ink);" title="Stamp 4">
+            <i data-lucide="check" style="width:16px;height:16px;"></i>
+        </span>
+        <span class="tk-punch-stamp empty" title="Next event stamp">
+            <i data-lucide="star" style="width:16px;height:16px;"></i>
+        </span>
+    </div>
+</section>
