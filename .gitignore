@@ -1,6 +1,3 @@
-# Local reference & planning markdown files (excluded from GitHub tracking)
-reference/
-
 # Visual Studio / .NET build & IDE artifacts
 .vs/
 bin/
