@@ -1018,6 +1018,86 @@ body.tk-body::before {
   color: var(--tk-outline);
 }
 
+/* Event Details & Ticket Kiosk */
+.tk-hero-banner {
+  background: linear-gradient(180deg, #9aa0a8 0%, #585c63 45%, #1d1f24 100%);
+  color: #ffffff;
+  min-height: 240px;
+  padding: 1.35rem 1.5rem 1.6rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+}
+
+.tk-meta-tile {
+  background: rgba(245, 247, 250, 0.88);
+  border: 1px solid rgba(199, 205, 216, 0.55);
+  border-radius: 0.9rem;
+  padding: 0.95rem 1rem;
+  height: 100%;
+}
+
+.tk-stop-card {
+  background: #ffffff;
+  border: 1px solid rgba(199, 205, 216, 0.55);
+  border-top-width: 4px;
+  border-radius: 0.85rem;
+  padding: 0.85rem 0.95rem;
+  height: 100%;
+}
+
+.tk-capacity-track {
+  width: 100%;
+  height: 10px;
+  background-color: var(--tk-surface-container);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.tk-capacity-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--tk-blue) 0%, #1d5bd6 100%);
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+.tk-tier-option {
+  width: 100%;
+  text-align: left;
+  background: #ffffff;
+  border: 1.5px solid rgba(199, 205, 216, 0.8);
+  border-radius: 0.95rem;
+  padding: 0.95rem 1.05rem;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+  cursor: pointer;
+}
+
+.tk-tier-option:hover:not(.disabled) {
+  border-color: var(--tk-blue);
+  background: #fafcff;
+}
+
+.tk-tier-option.selected {
+  border: 2px solid var(--tk-blue);
+  background: #ffffff;
+  box-shadow: 0 4px 14px rgba(0, 57, 166, 0.12);
+}
+
+.tk-tier-option.disabled {
+  background: var(--tk-surface-low);
+  border-color: rgba(199, 205, 216, 0.55);
+  opacity: 0.78;
+  cursor: not-allowed;
+}
+
+.tk-punched-box {
+  background: rgba(214, 245, 227, 0.75);
+  border: 1px solid rgba(0, 122, 50, 0.3);
+  border-radius: 0.95rem;
+  padding: 1rem 1.1rem;
+}
+
 @media (max-width: 991.98px) {
   .tk-search-pill {
     max-width: 100%;

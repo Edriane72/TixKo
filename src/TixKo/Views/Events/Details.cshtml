@@ -3,80 +3,373 @@
     ViewData["Title"] = Model.EventName;
     var existingTicket = ViewBag.ExistingTicket as Ticket;
     var closed = DateTime.Now > Model.RegistrationDeadline;
-}
+    var mode = Context.Request.Query["mode"].ToString();
+    var modeRoute = string.IsNullOrEmpty(mode) ? null : mode;
 
-<div class="mb-3">
-    <a asp-action="Index" class="btn btn-sm btn-outline-secondary">&larr; Back to Departure Board</a>
-</div>
-
-@if (existingTicket != null)
-{
-    <div class="alert alert-info d-flex justify-content-between align-items-center">
-        <span>You already hold active boarding pass <strong class="font-monospace">@existingTicket.TicketCode</strong> for this event.</span>
-        <a asp-controller="Tickets" asp-action="MyTickets" class="btn btn-sm btn-dark">View Pass</a>
-    </div>
-}
-
-<div class="card shadow-sm mb-4">
-    <div class="card-header bg-dark text-white d-flex justify-content-between">
-        <span>Line: @Model.Venue?.Campus?.CampusName</span>
-        <span>@Model.EligibilityDescription</span>
-    </div>
-    <div class="card-body">
-        <h2 class="fw-bold">@Model.EventName</h2>
-        <p class="text-muted">@Model.EventDescription</p>
-        <div class="row small">
-            <div class="col-md-3"><strong>Date:</strong> @Model.StartDateTime.ToString("MMMM dd, yyyy")</div>
-            <div class="col-md-3"><strong>Time:</strong> @Model.StartDateTime.ToString("h:mm tt") - @Model.EndDateTime.ToString("h:mm tt")</div>
-            <div class="col-md-3"><strong>Venue:</strong> @Model.Venue?.VenueName</div>
-            <div class="col-md-3"><strong>Organizer:</strong> @(Model.Organizer?.OrganizerName ?? "PUP Org")</div>
-        </div>
-    </div>
-</div>
-
-<h4 class="fw-bold mb-3">Select Ticket Tier</h4>
-<div class="row g-3">
-    @foreach (var tier in Model.TicketTypes)
+    var tiers = Model.TicketTypes.OrderBy(t => t.Price).ThenBy(t => t.TicketTypeId).ToList();
+    var tierStats = tiers.Select(t =>
     {
-        var activeCount = tier.OrderItems.SelectMany(i => i.Registrations).Count(r => r.RegistrationStatus != RegistrationStatus.Cancelled);
-        var seatsLeft = Math.Max(0, tier.QuantityTotal - activeCount);
+        var activeCount = t.OrderItems
+            .SelectMany(i => i.Registrations)
+            .Count(r => r.RegistrationStatus != RegistrationStatus.Cancelled);
+        var left = Math.Max(0, t.QuantityTotal - activeCount);
+        return new { Tier = t, ActiveCount = activeCount, Left = left };
+    }).ToList();
 
-        <div class="col-md-4">
-            <div class="card shadow-sm h-100">
-                <div class="card-body d-flex flex-column">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h5 class="fw-bold mb-0">@tier.TicketTier</h5>
-                        @if (!string.IsNullOrWhiteSpace(tier.TicketTierDescription))
-                        {
-                            <span class="badge bg-warning text-dark">@tier.TicketTierDescription</span>
-                        }
-                    </div>
-                    <h4 class="text-danger fw-bold">@(tier.Price == 0 ? "FREE" : $"₱{tier.Price:N2}")</h4>
-                    <p class="small text-muted flex-grow-1">@seatsLeft of @tier.QuantityTotal seats remaining</p>
+    var totalCapacity = tierStats.Sum(x => x.Tier.QuantityTotal);
+    var totalBooked = tierStats.Sum(x => x.ActiveCount);
+    var totalRemaining = Math.Max(0, totalCapacity - totalBooked);
+    var fillPercent = totalCapacity > 0 ? Math.Min(100, (int)Math.Round(totalBooked * 100.0 / totalCapacity)) : 0;
 
-                    @if (existingTicket != null)
+    var defaultTierId = tierStats.FirstOrDefault(x => x.Left > 0)?.Tier.TicketTypeId ?? 0;
+    var campusName = Model.Venue?.Campus?.CampusName ?? "Sta. Mesa Main";
+    var platformCode = $"PLATFORM {Model.EventId:D2}";
+    var eventCode = $"EVT-{Model.StartDateTime.Year}-{Model.EventId:D3}";
+    var dotColor = campusName.Contains("Sta. Mesa", StringComparison.OrdinalIgnoreCase) ? "tk-dot-red"
+        : campusName.Contains("Taguig", StringComparison.OrdinalIgnoreCase) ? "tk-dot-yellow"
+        : campusName.Contains("San Juan", StringComparison.OrdinalIgnoreCase) ? "tk-dot-green"
+        : "tk-dot-blue";
+}
+
+<!-- Top Bar -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <a asp-action="Index"
+       asp-route-mode="@modeRoute"
+       class="tk-btn tk-btn-white tk-btn-sm">
+        <i data-lucide="arrow-left" style="width:15px;height:15px;"></i>
+        Back to Events
+    </a>
+
+    <span class="tk-kicker-muted">
+        @platformCode &bull; @eventCode
+    </span>
+</div>
+
+<div class="row g-4 align-items-start">
+    <!-- =================================================================
+         LEFT COLUMN: EVENT DETAILS CARD
+         ================================================================= -->
+    <div class="col-lg-7">
+        <article class="tk-card overflow-hidden">
+            <!-- Hero Banner -->
+            <div class="tk-hero-banner">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span class="tk-pill" style="background:rgba(11,12,14,0.68);color:#fff;backdrop-filter:blur(8px);">
+                        @(Model.Organizer?.OrganizerName?.ToUpperInvariant() ?? "PUP ORGANIZER")
+                    </span>
+
+                    @if (closed)
                     {
-                        <button class="btn btn-outline-secondary w-100" disabled>Pass Already Issued</button>
+                        <span class="tk-pill tk-pill-danger">BOARDING CLOSED</span>
                     }
-                    else if (closed)
+                    else if (totalRemaining == 0)
                     {
-                        <button class="btn btn-secondary w-100" disabled>Registration Closed</button>
-                    }
-                    else if (seatsLeft > 0)
-                    {
-                        <form asp-controller="Tickets" asp-action="Book" method="post">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="eventId" value="@Model.EventId" />
-                            <input type="hidden" name="ticketTypeId" value="@tier.TicketTypeId" />
-                            <button type="submit" class="btn btn-danger w-100">Lock Seat</button>
-                        </form>
+                        <span class="tk-pill tk-pill-danger">SOLD OUT</span>
                     }
                     else
                     {
-                        <button class="btn btn-secondary w-100" disabled>Sold Out</button>
+                        <span class="tk-pill tk-pill-yellow">BOARDING OPEN</span>
+                    }
+                </div>
+
+                <div class="mt-4">
+                    <h1 class="fw-bold mb-2" style="font-size: clamp(1.55rem, 2.7vw, 2rem); letter-spacing: -0.02em;">
+                        @Model.EventName
+                    </h1>
+                    <p class="mb-0" style="color: rgba(255,255,255,0.88); font-size: 0.94rem; max-width: 62ch;">
+                        @Model.EventDescription
+                    </p>
+                </div>
+            </div>
+
+            <!-- 2x2 Metadata Grid -->
+            <div class="p-4">
+                <div class="row g-3">
+                    <div class="col-sm-6">
+                        <div class="tk-meta-tile d-flex align-items-start gap-3">
+                            <i data-lucide="calendar" style="width:18px;height:18px;color:var(--tk-blue);margin-top:2px;flex-shrink:0;"></i>
+                            <div>
+                                <div class="small text-muted mb-1">Departure Date</div>
+                                <div class="fw-bold">@Model.StartDateTime.ToString("ddd, MMM dd, yyyy")</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-sm-6">
+                        <div class="tk-meta-tile d-flex align-items-start gap-3">
+                            <i data-lucide="clock" style="width:18px;height:18px;color:var(--tk-blue);margin-top:2px;flex-shrink:0;"></i>
+                            <div>
+                                <div class="small text-muted mb-1">Boarding Window</div>
+                                <div class="tk-mono fw-bold">@Model.StartDateTime.ToString("HH:mm") &ndash; @Model.EndDateTime.ToString("HH:mm")</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-sm-6">
+                        <div class="tk-meta-tile d-flex align-items-start gap-3">
+                            <i data-lucide="map-pin" style="width:18px;height:18px;color:var(--tk-blue);margin-top:2px;flex-shrink:0;"></i>
+                            <div>
+                                <div class="small text-muted mb-1">Campus Platform</div>
+                                <div class="fw-bold">PUP @campusName</div>
+                                <div class="small text-muted">@(Model.Venue?.VenueName ?? "TBA Venue")</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-sm-6">
+                        <div class="tk-meta-tile d-flex align-items-start gap-3">
+                            <i data-lucide="train-front" style="width:18px;height:18px;color:var(--tk-blue);margin-top:2px;flex-shrink:0;"></i>
+                            <div>
+                                <div class="small text-muted mb-1">Eligible Riders</div>
+                                <div class="d-flex align-items-center gap-1 flex-wrap mb-1">
+                                    <span class="tk-line-circle tk-line-circle-sm tk-line-red">M</span>
+                                    <span class="tk-line-circle tk-line-circle-sm tk-line-blue">E</span>
+                                    <span class="tk-line-circle tk-line-circle-sm tk-line-yellow">T</span>
+                                    <span class="tk-line-circle tk-line-circle-sm tk-line-green">S</span>
+                                </div>
+                                <div class="small fw-semibold text-dark">
+                                    @(string.IsNullOrWhiteSpace(Model.EligibilityDescription) ? "Open to PUP Branches" : Model.EligibilityDescription)
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Perforated Divider -->
+            <div class="tk-perf-h"></div>
+
+            <!-- Route Schedule / Event Milestones -->
+            <div class="p-4" style="background: rgba(245, 247, 250, 0.6);">
+                <div class="tk-kicker mb-3">ROUTE SCHEDULE &bull; 3 STOPS</div>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <div class="tk-stop-card" style="border-top-color: var(--tk-blue);">
+                            <div class="tk-mono small fw-semibold mb-1" style="color: var(--tk-blue);">
+                                @Model.RegistrationDeadline.ToString("MMM dd, hh:mm tt")
+                            </div>
+                            <div class="fw-bold small">Registration Cutoff</div>
+                            <div class="small text-muted">Online seat lock closes</div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="tk-stop-card" style="border-top-color: var(--tk-red);">
+                            <div class="tk-mono small fw-semibold mb-1" style="color: var(--tk-red);">
+                                @Model.StartDateTime.ToString("hh:mm tt")
+                            </div>
+                            <div class="fw-bold small">Gate Open &amp; Boarding</div>
+                            <div class="small text-muted text-truncate">@(Model.Venue?.VenueName ?? "Main Hall")</div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="tk-stop-card" style="border-top-color: var(--tk-green);">
+                            <div class="tk-mono small fw-semibold mb-1" style="color: var(--tk-green);">
+                                @Model.EndDateTime.ToString("hh:mm tt")
+                            </div>
+                            <div class="fw-bold small">Event Wrap-Up</div>
+                            <div class="small text-muted">Program concludes</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </article>
+    </div>
+
+    <!-- =================================================================
+         RIGHT COLUMN: FOLDER-TABBED TICKET KIOSK
+         ================================================================= -->
+    <div class="col-lg-5">
+        <aside class="tk-folder">
+            <div class="tk-folder-head">
+                <span class="tk-folder-tab">
+                    <span class="tk-dot @dotColor"></span>
+                    @platformCode &bull; TICKET KIOSK
+                </span>
+            </div>
+
+            <div class="tk-folder-body overflow-hidden">
+                <div class="p-4">
+                    <!-- Kiosk Header -->
+                    <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+                        <h2 class="fw-bold mb-0" style="font-size: 1.35rem; letter-spacing: -0.02em;">Ticket Kiosk</h2>
+                        <span class="tk-pill @(totalRemaining == 0 ? "tk-pill-danger" : totalRemaining <= 15 ? "tk-pill-warning" : "tk-pill-success")">
+                            @totalRemaining SLOTS LEFT
+                        </span>
+                    </div>
+
+                    <!-- Live Venue Capacity Bar -->
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between align-items-center small mb-2">
+                            <span class="text-muted fw-medium">Venue Capacity</span>
+                            <span class="tk-mono fw-semibold text-dark">@totalBooked / @totalCapacity BOOKED</span>
+                        </div>
+                        <div class="tk-capacity-track">
+                            <div class="tk-capacity-fill" style="width: @fillPercent%;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Tier Picker -->
+                    <div class="small fw-semibold text-muted mb-2">Select Ticket Tier</div>
+
+                    <div class="d-flex flex-column gap-2" id="kioskTierList">
+                        @foreach (var item in tierStats)
+                        {
+                            var tier = item.Tier;
+                            var isSoldOut = item.Left == 0;
+                            var isDefaultSelected = !isSoldOut && tier.TicketTypeId == defaultTierId;
+                            var priceLabel = tier.Price == 0 ? "FREE" : $"\u20b1{tier.Price:N0}";
+
+                            <button type="button"
+                                    class="tk-tier-option @(isDefaultSelected ? "selected" : "") @(isSoldOut || existingTicket != null || closed ? "disabled" : "")"
+                                    data-tier-id="@tier.TicketTypeId"
+                                    @(isSoldOut || existingTicket != null || closed ? "disabled" : "")>
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div>
+                                        <div class="fw-bold text-dark" style="font-size: 0.96rem;">@tier.TicketTier</div>
+                                        @if (!string.IsNullOrWhiteSpace(tier.TicketTierDescription))
+                                        {
+                                            <div class="small text-muted mt-1">@tier.TicketTierDescription</div>
+                                        }
+                                        else
+                                        {
+                                            <div class="small text-muted mt-1">@tier.QuantityTotal seat allocation</div>
+                                        }
+                                    </div>
+
+                                    <div class="text-end flex-shrink-0">
+                                        @if (isSoldOut)
+                                        {
+                                            <span class="tk-pill tk-pill-danger">SOLD OUT</span>
+                                        }
+                                        else
+                                        {
+                                            <div class="tk-mono fw-bold" style="color: @(tier.Price == 0 ? "var(--tk-blue)" : "var(--tk-ink)");">
+                                                @priceLabel
+                                            </div>
+                                            <div class="tk-mono fw-semibold mt-1" style="font-size: 0.72rem; color: @(item.Left <= 10 ? "var(--tk-warning)" : "var(--tk-success)");">
+                                                @item.Left LEFT
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            </button>
+                        }
+                    </div>
+                </div>
+
+                <!-- Perforated Kiosk Divider -->
+                <div class="tk-perf-h"></div>
+
+                <!-- Kiosk Action Footer -->
+                <div class="p-4" style="background: rgba(245, 247, 250, 0.72);">
+                    @if (existingTicket != null)
+                    {
+                        <button type="button"
+                                class="tk-btn tk-btn-primary w-100 justify-content-between py-3 px-4 mb-3"
+                                disabled>
+                            <span class="d-inline-flex align-items-center gap-2">
+                                <i data-lucide="ticket" style="width:18px;height:18px;color:var(--tk-yellow);"></i>
+                                Ticket Already Punched
+                            </span>
+                            <i data-lucide="arrow-right" style="width:17px;height:17px;"></i>
+                        </button>
+
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <span class="tk-kicker-muted">INSTANT TXK-CODE</span>
+                            <div class="tk-barcode" aria-hidden="true">
+                                <span style="width:3px;"></span><span style="width:1px;"></span>
+                                <span style="width:2px;"></span><span style="width:4px;"></span>
+                                <span style="width:1px;"></span><span style="width:3px;"></span>
+                                <span style="width:2px;"></span><span style="width:1px;"></span>
+                                <span style="width:3px;"></span><span style="width:2px;"></span>
+                            </div>
+                        </div>
+
+                        <div class="tk-punched-box">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="tk-mono fw-bold small" style="color: var(--tk-on-success-container);">TICKET PUNCHED!</span>
+                                <i data-lucide="check-circle-2" style="width:18px;height:18px;color:var(--tk-success);"></i>
+                            </div>
+                            <div class="tk-mono fw-bold fs-5 mb-1" style="color: var(--tk-ink);">@existingTicket.TicketCode</div>
+                            <p class="small text-muted mb-2">
+                                Saved to My Tickets. Present this code at the venue entrance.
+                            </p>
+                            <a asp-controller="Tickets"
+                               asp-action="MyTickets"
+                               asp-route-mode="@modeRoute"
+                               class="small fw-bold text-decoration-none d-inline-flex align-items-center gap-1"
+                               style="color: var(--tk-blue);">
+                                Open Boarding Pass in Wallet
+                                <i data-lucide="arrow-right" style="width:14px;height:14px;"></i>
+                            </a>
+                        </div>
+                    }
+                    else if (closed)
+                    {
+                        <button type="button" class="tk-btn tk-btn-white w-100 py-3 mb-2" disabled>
+                            <i data-lucide="lock" style="width:16px;height:16px;"></i>
+                            Registration Closed
+                        </button>
+                        <div class="text-center small text-muted">
+                            Closed on @Model.RegistrationDeadline.ToString("MMM dd, yyyy h:mm tt")
+                        </div>
+                    }
+                    else if (defaultTierId > 0)
+                    {
+                        <form asp-controller="Tickets" asp-action="Book" method="post" id="kioskBookForm">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="eventId" value="@Model.EventId" />
+                            <input type="hidden" name="ticketTypeId" id="selectedTicketTypeId" value="@defaultTierId" />
+
+                            <button type="submit" class="tk-btn tk-btn-primary w-100 justify-content-between py-3 px-4 mb-3">
+                                <span class="d-inline-flex align-items-center gap-2">
+                                    <i data-lucide="ticket" style="width:18px;height:18px;color:var(--tk-yellow);"></i>
+                                    Punch My Ticket
+                                </span>
+                                <i data-lucide="arrow-right" style="width:17px;height:17px;"></i>
+                            </button>
+                        </form>
+
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="tk-kicker-muted">INSTANT TXK-CODE</span>
+                            <div class="tk-barcode" aria-hidden="true">
+                                <span style="width:3px;"></span><span style="width:1px;"></span>
+                                <span style="width:2px;"></span><span style="width:4px;"></span>
+                                <span style="width:1px;"></span><span style="width:3px;"></span>
+                                <span style="width:2px;"></span><span style="width:1px;"></span>
+                                <span style="width:3px;"></span><span style="width:2px;"></span>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <button type="button" class="tk-btn tk-btn-white w-100 py-3" disabled>
+                            All Ticket Tiers Sold Out
+                        </button>
                     }
                 </div>
             </div>
-        </div>
-    }
+        </aside>
+    </div>
 </div>
+
+@section Scripts {
+<script>
+    (function () {
+        const list = document.getElementById('kioskTierList');
+        const hiddenInput = document.getElementById('selectedTicketTypeId');
+        if (!list || !hiddenInput) return;
+
+        list.addEventListener('click', function (e) {
+            const btn = e.target.closest('.tk-tier-option');
+            if (!btn || btn.disabled) return;
+
+            list.querySelectorAll('.tk-tier-option').forEach(el => el.classList.remove('selected'));
+            btn.classList.add('selected');
+            hiddenInput.value = btn.dataset.tierId;
+        });
+    })();
+</script>
+}
