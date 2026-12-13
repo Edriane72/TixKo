@@ -3,32 +3,43 @@
     var returnUrl = ViewData["ReturnUrl"] as string;
 }
 
-<div class="row justify-content-center mt-5">
+<div class="row justify-content-center py-5">
     <div class="col-md-7 col-lg-6">
-        <div class="card border-danger shadow-sm">
-            <div class="card-body p-4 text-center">
-                <h2 class="text-danger mb-3">Access Denied</h2>
-                <p class="lead">You do not have permission to view this page.</p>
-                <p class="text-muted">
-                    This section is restricted to a different TixKo account role (<strong>Student</strong> or <strong>Organizer</strong>).
+        <div class="tk-card p-4 p-md-5 text-center">
+            <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3"
+                 style="width:58px;height:58px;background:var(--tk-red-container);color:var(--tk-error);">
+                <i data-lucide="shield-alert" style="width:28px;height:28px;"></i>
+            </div>
+
+            <div class="tk-kicker mb-1" style="color:var(--tk-error);">RESTRICTED STATION ACCESS</div>
+            <h1 class="tk-page-title mb-2" style="font-size:1.75rem;">Access Denied</h1>
+            <p class="text-muted mb-3">
+                You do not have permission to view this section. It is restricted to a different TixKo account role (<strong>Student</strong> or <strong>Organizer</strong>).
+            </p>
+
+            @if (!string.IsNullOrEmpty(returnUrl))
+            {
+                <p class="small text-muted mb-3">
+                    Requested path: <code class="tk-mono">@returnUrl</code>
                 </p>
+            }
 
-                @if (!string.IsNullOrEmpty(returnUrl))
+            <div class="mt-4 d-flex flex-wrap justify-content-center gap-2">
+                <a asp-controller="Events" asp-action="Index" class="tk-btn tk-btn-primary">
+                    Return to Events
+                </a>
+                @if (User.IsInRole("Student"))
                 {
-                    <p class="small text-muted">Requested path: <code>@returnUrl</code></p>
+                    <a asp-controller="Tickets" asp-action="MyTickets" class="tk-btn tk-btn-white">
+                        Go to My Tickets
+                    </a>
                 }
-
-                <div class="mt-4 d-flex justify-content-center gap-2">
-                    <a asp-controller="Events" asp-action="Index" class="btn btn-primary">Return to Events</a>
-                    @if (User.IsInRole("Student"))
-                    {
-                        <a asp-controller="Tickets" asp-action="MyTickets" class="btn btn-outline-secondary">Go to My Tickets</a>
-                    }
-                    else if (User.IsInRole("Organizer"))
-                    {
-                        <a asp-controller="ControlTower" asp-action="Index" class="btn btn-outline-secondary">Go to Control Tower</a>
-                    }
-                </div>
+                else if (User.IsInRole("Organizer"))
+                {
+                    <a asp-controller="ControlTower" asp-action="Index" class="tk-btn tk-btn-white">
+                        Go to Control Tower
+                    </a>
+                }
             </div>
         </div>
     </div>
