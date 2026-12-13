@@ -1,80 +1,474 @@
 @model ProfileViewModel
+@using Microsoft.EntityFrameworkCore
+@using TixKo.Data
+@using TixKo.Models
+@inject ApplicationDbContext Db
+
 @{
-    ViewData["Title"] = "Transit Profile";
+    ViewData["Title"] = "Personal Transit Profile";
+    var isOrganizer = Model.Organizer != null;
     var campusId = Model.Organizer?.CampusId ?? Model.Attendee?.CampusId;
+    var homeCampus = Model.Campuses.FirstOrDefault(c => c.CampusId == campusId);
+    var homeCampusName = homeCampus?.CampusName ?? "Sta. Mesa Main";
+
+    var mode = Context.Request.Query["mode"].ToString();
+    var modeRoute = string.IsNullOrEmpty(mode) ? null : mode;
+
+    var studentFullName = Model.Attendee != null
+        ? string.Join(" ", new[] { Model.Attendee.FirstName, Model.Attendee.MiddleName, Model.Attendee.LastName }.Where(s => !string.IsNullOrWhiteSpace(s)))
+        : string.Empty;
+
+    var initials = Model.Attendee != null
+        ? $"{Model.Attendee.FirstName.FirstOrDefault()}{Model.Attendee.LastName.FirstOrDefault()}".ToUpperInvariant()
+        : (Model.Organizer?.OrganizerName.FirstOrDefault().ToString().ToUpperInvariant() ?? "TK");
+
+    List<Registration> recentPasses = new();
+    List<Event> hostedEvents = new();
+    int totalHostedBookings = 0;
+
+    if (Model.Attendee != null)
+    {
+        recentPasses = await Db.Registrations.AsNoTracking()
+            .Include(r => r.Event).ThenInclude(e => e!.Venue).ThenInclude(v => v!.Campus)
+            .Include(r => r.Ticket)
+            .Where(r => r.StudentNumber == Model.Attendee.StudentNumber && r.RegistrationStatus != RegistrationStatus.Cancelled)
+            .OrderByDescending(r => r.RegistrationDate)
+            .Take(3)
+            .ToListAsync();
+    }
+
+    if (Model.Organizer != null)
+    {
+        hostedEvents = await Db.Events.AsNoTracking()
+            .Include(e => e.Venue).ThenInclude(v => v!.Campus)
+            .Include(e => e.Registrations)
+            .Where(e => e.OrganizerId == Model.Organizer.OrganizerId)
+            .OrderByDescending(e => e.StartDateTime)
+            .ToListAsync();
+
+        totalHostedBookings = hostedEvents.Sum(e => e.Registrations.Count(r => r.RegistrationStatus != RegistrationStatus.Cancelled));
+    }
 }
 
-<h2 class="fw-bold mb-3">Personal Transit Profile</h2>
+@functions {
+    private static (string Code, string LineClass) GetLineInfo(string? campusName)
+    {
+        var name = campusName?.Trim() ?? string.Empty;
+        if (name.Contains("Sta. Mesa", StringComparison.OrdinalIgnoreCase)) return ("M", "tk-line-red");
+        if (name.Contains("CEA", StringComparison.OrdinalIgnoreCase)) return ("E", "tk-line-blue");
+        if (name.Contains("Quezon", StringComparison.OrdinalIgnoreCase)) return ("Q", "tk-line-blue");
+        if (name.Contains("Taguig", StringComparison.OrdinalIgnoreCase)) return ("T", "tk-line-yellow");
+        if (name.Contains("San Juan", StringComparison.OrdinalIgnoreCase)) return ("S", "tk-line-green");
+        if (name.Contains("COC", StringComparison.OrdinalIgnoreCase)) return ("C", "tk-line-purple");
+        if (name.Contains("Hasmin", StringComparison.OrdinalIgnoreCase)) return ("H", "tk-line-teal");
+        var code = string.IsNullOrEmpty(name) ? "P" : name[0].ToString().ToUpperInvariant();
+        return (code, "tk-line-ink");
+    }
+}
 
-<div class="row g-4">
-    <div class="col-lg-7">
-        <form asp-action="UpdatePreferences" method="post" class="card card-body shadow-sm">
-            <div class="row g-3">
-            @if (Model.Organizer != null)
-            {
-            <div class="col-md-6">
-                <label class="form-label">Organization Name</label>
-                <input type="text" required name="organizerName" value="@Model.Organizer.OrganizerName" class="form-control" />
-            </div>
-            <div class="col-md-6">
-                <label class="form-label">College</label>
-                <input type="text" required name="college" value="@Model.Organizer.College" class="form-control" />
-            </div>
-            }
-            else if (Model.Attendee != null)
-            {
-            <div class="col-md-4">
-                <label class="form-label">First Name</label>
-                <input type="text" required name="firstName" value="@Model.Attendee.FirstName" class="form-control" />
-            </div>
-            <div class="col-md-4">
-                <label class="form-label">Middle Name</label>
-                <input type="text" name="middleName" value="@Model.Attendee.MiddleName" class="form-control" />
-            </div>
-            <div class="col-md-4">
-                <label class="form-label">Last Name</label>
-                <input type="text" required name="lastName" value="@Model.Attendee.LastName" class="form-control" />
-            </div>
-            <div class="col-md-6">
-                <label class="form-label">Program</label>
-                <input type="text" required name="program" value="@Model.Attendee.Program" class="form-control" />
-            </div>
-            <div class="col-md-3">
-                <label class="form-label">Year</label>
-                <input type="number" min="1" max="6" required name="yearLevel" value="@Model.Attendee.YearLevel" class="form-control" />
-            </div>
-            <div class="col-md-3">
-                <label class="form-label">Block</label>
-                <input type="text" required name="block" value="@Model.Attendee.Block" class="form-control" />
-            </div>
-            }
-            <div class="col-12">
-                <label class="form-label">Campus</label>
-                <select name="campusId" class="form-select">
-                    @foreach (var c in Model.Campuses)
-                    {
-                        <option value="@c.CampusId" selected="@(campusId == c.CampusId)">@c.CampusName</option>
-                    }
-                </select>
-            </div>
-            </div>
-            <button type="submit" class="btn btn-danger mt-3">Save Preferences</button>
-        </form>
+<!-- Top Header -->
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-4">
+    <div>
+        <div class="tk-kicker mb-1">PASSENGER &amp; ORGANIZER IDENTITY</div>
+        <h1 class="tk-page-title mb-0" style="font-size: clamp(1.7rem, 2.8vw, 2.2rem);">
+            Personal Transit Profile
+        </h1>
     </div>
 
+    <div class="tk-tab-group" aria-label="Account role indicator">
+        <span class="tk-tab-pill @(!isOrganizer ? "active" : "")">Student Rider</span>
+        <span class="tk-tab-pill @(isOrganizer ? "active" : "")">Organizer Council</span>
+    </div>
+</div>
+
+<div class="row g-4 align-items-start">
+    <!-- =================================================================
+         LEFT COLUMN: IDENTITY CARD DECK + CAMPUS LINES
+         ================================================================= -->
     <div class="col-lg-5">
-        <div class="card shadow-sm">
-            <div class="card-header bg-danger text-white fw-semibold">Transit Summary</div>
-            <div class="card-body">
-                <p class="mb-1"><strong>Email:</strong> @Model.Email</p>
-                <p class="mb-1"><strong>Role:</strong> @(Model.Organizer != null ? "Organizer" : "Student")</p>
-                @if (Model.Attendee != null)
-                {
-                    <p class="mb-1"><strong>Student Number:</strong> @Model.Attendee.StudentNumber</p>
-                }
-                <p class="mb-1"><strong>Active Passes:</strong> @Model.ActivePasses</p>
-                <p class="mb-0"><strong>Total Passes Reserved:</strong> @Model.TotalPasses</p>
+        @if (Model.Attendee != null)
+        {
+            <!-- Student Stacked Identity Card Deck -->
+            <div class="tk-wallet-deck mb-4">
+                <div class="tk-wallet-back tk-wallet-back-1">
+                    <span class="text-truncate me-2">PUP @homeCampusName &bull; Home</span>
+                    <span class="tk-mono flex-shrink-0" style="color: var(--tk-yellow); font-size: 0.72rem;">
+                        @Model.Attendee.Program @Model.Attendee.YearLevel-@Model.Attendee.Block
+                    </span>
+                </div>
+
+                <div class="tk-wallet-back tk-wallet-back-2">
+                    <span class="tk-mono fw-bold">@Model.Attendee.StudentNumber</span>
+                    <span class="tk-mono flex-shrink-0" style="color: var(--tk-yellow); font-size: 0.72rem;">
+                        @Model.Attendee.VerificationStatus.ToString().ToUpperInvariant()
+                    </span>
+                </div>
+
+                <div class="tk-wallet-front">
+                    <svg class="tk-wallet-notch-svg" viewBox="0 0 400 28" preserveAspectRatio="none" aria-hidden="true">
+                        <path d="M 0 6 L 145 6 Q 200 26 255 6 L 400 6" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="1.5" stroke-dasharray="5 5" />
+                    </svg>
+
+                    <div class="d-flex align-items-center gap-3 mb-4 mt-1">
+                        <div class="rounded-circle d-inline-flex align-items-center justify-content-center fw-bold flex-shrink-0"
+                             style="width:48px;height:48px;background:var(--tk-red);color:#fff;font-size:1rem;border:2px solid rgba(255,255,255,0.45);">
+                            @initials
+                        </div>
+                        <div class="min-w-0">
+                            <div class="fw-bold fs-5 text-truncate">@studentFullName</div>
+                            <div class="small text-truncate" style="color: rgba(255,255,255,0.82);">@Model.Email</div>
+                        </div>
+                    </div>
+
+                    <div class="pt-3 d-flex justify-content-between align-items-center gap-2"
+                         style="border-top: 1px dashed rgba(255,255,255,0.32);">
+                        <span class="tk-pill" style="background:rgba(11,12,14,0.28);color:#fff;">
+                            @Model.Attendee.Program &bull; @homeCampusName.ToUpperInvariant()
+                        </span>
+                        <span class="tk-mono small fw-semibold" style="color: var(--tk-yellow);">
+                            @Model.ActivePasses ACTIVE / @Model.TotalPasses TOTAL
+                        </span>
+                    </div>
+                </div>
             </div>
-        </div>
+
+            <!-- Accessible Campus Lines Folder Card -->
+            <div class="tk-folder">
+                <div class="tk-folder-head">
+                    <span class="tk-folder-tab">
+                        <span class="tk-dot tk-dot-red"></span>
+                        ACCESSIBLE CAMPUS LINES
+                    </span>
+                </div>
+                <div class="tk-folder-body p-4">
+                    <p class="small text-muted mb-3">
+                        Jump straight to events across PUP campus branches. Your home station is highlighted below.
+                    </p>
+                    <div class="row g-2">
+                        @foreach (var c in Model.Campuses)
+                        {
+                            var line = GetLineInfo(c.CampusName);
+                            var isHome = c.CampusId == campusId;
+                            <div class="col-6">
+                                <a asp-controller="Events"
+                                   asp-action="Index"
+                                   asp-route-branch="@c.CampusName"
+                                   asp-route-mode="@modeRoute"
+                                   class="tk-campus-line-tile @(isHome ? "home-line" : "")">
+                                    <span class="tk-line-circle tk-line-circle-sm @line.LineClass">@line.Code</span>
+                                    <span class="text-truncate">@c.CampusName</span>
+                                </a>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+        else if (Model.Organizer != null)
+        {
+            <!-- Organizer Dark Identity Card -->
+            <div class="tk-org-id-card mb-4">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+                    <span class="tk-mono small fw-semibold" style="color: var(--tk-yellow); letter-spacing: 0.06em;">
+                        VERIFIED ORGANIZER
+                    </span>
+                    <span class="tk-pill tk-pill-success">ACTIVE</span>
+                </div>
+
+                <h2 class="fw-bold mb-1" style="font-size: 1.45rem; letter-spacing: -0.02em;">
+                    @Model.Organizer.OrganizerName
+                </h2>
+                <p class="small mb-3" style="color: rgba(255,255,255,0.72);">
+                    @Model.Organizer.College &bull; PUP @homeCampusName
+                </p>
+
+                <div class="d-flex flex-wrap gap-2 mb-4">
+                    <span class="tk-pill" style="background:rgba(255,255,255,0.1);color:#fff;">
+                        ORG-@Model.Organizer.OrganizerId.ToString("D4")-@DateTime.Today.Year
+                    </span>
+                    <span class="tk-pill" style="background:rgba(255,255,255,0.1);color:#fff;">
+                        @hostedEvents.Count Events
+                    </span>
+                    <span class="tk-pill" style="background:rgba(255,255,255,0.1);color:#fff;">
+                        @totalHostedBookings Bookings
+                    </span>
+                </div>
+
+                <a asp-controller="ControlTower"
+                   asp-action="Index"
+                   class="tk-btn tk-btn-yellow w-100 justify-content-between py-2 px-4">
+                    <span>Open Control Tower</span>
+                    <i data-lucide="arrow-right" style="width:16px;height:16px;"></i>
+                </a>
+            </div>
+
+            <!-- Host Station Quick Summary -->
+            <div class="tk-folder">
+                <div class="tk-folder-head">
+                    <span class="tk-folder-tab">
+                        <span class="tk-dot tk-dot-blue"></span>
+                        STATION SUMMARY
+                    </span>
+                </div>
+                <div class="tk-folder-body p-4">
+                    <div class="small text-muted mb-1">Official Contact Email</div>
+                    <div class="fw-semibold mb-3">@Model.Email</div>
+
+                    <div class="small text-muted mb-1">Home Campus Line</div>
+                    <div class="fw-semibold mb-3">PUP @homeCampusName</div>
+
+                    <a asp-controller="ControlTower"
+                       asp-action="CreateEvent"
+                       class="tk-btn tk-btn-soft-primary tk-btn-sm w-100">
+                        <i data-lucide="plus-circle" style="width:15px;height:15px;"></i>
+                        Launch New Campus Event
+                    </a>
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- =================================================================
+         RIGHT COLUMN: CREDENTIALS FORM + RECENT STAMPS / EVENTS
+         ================================================================= -->
+    <div class="col-lg-7">
+        <!-- Folder-Tabbed Profile Form -->
+        <section class="tk-folder mb-4">
+            <div class="tk-folder-head">
+                <span class="tk-folder-tab">
+                    <span class="tk-dot tk-dot-blue"></span>
+                    @(isOrganizer ? "ORGANIZATION PROFILE DETAILS" : "STUDENT CREDENTIALS")
+                </span>
+            </div>
+
+            <div class="tk-folder-body overflow-hidden">
+                <form asp-action="UpdatePreferences" method="post">
+                    @Html.AntiForgeryToken()
+
+                    <div class="p-4">
+                        <div class="row g-3">
+                            @if (Model.Organizer != null)
+                            {
+                                <div class="col-md-6">
+                                    <label class="tk-label" for="profOrgName">Organization Name</label>
+                                    <input type="text"
+                                           id="profOrgName"
+                                           required
+                                           name="organizerName"
+                                           value="@Model.Organizer.OrganizerName"
+                                           class="tk-input" />
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label class="tk-label" for="profCollege">College / Office</label>
+                                    <input type="text"
+                                           id="profCollege"
+                                           required
+                                           name="college"
+                                           value="@Model.Organizer.College"
+                                           class="tk-input" />
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label class="tk-label">Official Contact Email</label>
+                                    <input type="email" value="@Model.Email" class="tk-input" disabled />
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label class="tk-label" for="profCampusOrg">Host Campus Branch</label>
+                                    <select id="profCampusOrg" name="campusId" class="tk-select">
+                                        @foreach (var c in Model.Campuses)
+                                        {
+                                            <option value="@c.CampusId" selected="@(campusId == c.CampusId)">PUP @c.CampusName</option>
+                                        }
+                                    </select>
+                                </div>
+                            }
+                            else if (Model.Attendee != null)
+                            {
+                                <div class="col-md-4">
+                                    <label class="tk-label" for="profFirstName">First Name</label>
+                                    <input type="text"
+                                           id="profFirstName"
+                                           required
+                                           name="firstName"
+                                           value="@Model.Attendee.FirstName"
+                                           class="tk-input" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="tk-label" for="profMiddleName">Middle Name</label>
+                                    <input type="text"
+                                           id="profMiddleName"
+                                           name="middleName"
+                                           value="@Model.Attendee.MiddleName"
+                                           class="tk-input"
+                                           placeholder="Optional" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="tk-label" for="profLastName">Last Name</label>
+                                    <input type="text"
+                                           id="profLastName"
+                                           required
+                                           name="lastName"
+                                           value="@Model.Attendee.LastName"
+                                           class="tk-input" />
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label class="tk-label">Student Number</label>
+                                    <input type="text" value="@Model.Attendee.StudentNumber" class="tk-input tk-mono" disabled />
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label class="tk-label" for="profCampusStudent">Home Campus Branch</label>
+                                    <select id="profCampusStudent" name="campusId" class="tk-select">
+                                        @foreach (var c in Model.Campuses)
+                                        {
+                                            <option value="@c.CampusId" selected="@(campusId == c.CampusId)">PUP @c.CampusName</option>
+                                        }
+                                    </select>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label class="tk-label" for="profProgram">Program</label>
+                                    <input type="text"
+                                           id="profProgram"
+                                           required
+                                           name="program"
+                                           value="@Model.Attendee.Program"
+                                           class="tk-input" />
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label class="tk-label" for="profYear">Year Level</label>
+                                    <input type="number"
+                                           id="profYear"
+                                           min="1"
+                                           max="6"
+                                           required
+                                           name="yearLevel"
+                                           value="@Model.Attendee.YearLevel"
+                                           class="tk-input" />
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label class="tk-label" for="profBlock">Block</label>
+                                    <input type="text"
+                                           id="profBlock"
+                                           required
+                                           name="block"
+                                           value="@Model.Attendee.Block"
+                                           class="tk-input" />
+                                </div>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="tk-perf-h"></div>
+
+                    <div class="px-4 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2"
+                         style="background: rgba(245, 247, 250, 0.72);">
+                        <span class="tk-kicker-muted">
+                            @(isOrganizer ? "VERIFIED COUNCIL STATION" : "SYNCED TO ALL BRANCHES")
+                        </span>
+                        <button type="submit" class="tk-btn tk-btn-primary">
+                            @(isOrganizer ? "Save Organization" : "Save Preferences")
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- Bottom Activity Card -->
+        @if (Model.Attendee != null)
+        {
+            <section class="tk-card p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 class="tk-section-title" style="font-size: 1.1rem;">Recent Boarding Stamps</h2>
+                    <a asp-controller="Tickets"
+                       asp-action="MyTickets"
+                       asp-route-mode="@modeRoute"
+                       class="small fw-semibold text-decoration-none"
+                       style="color: var(--tk-blue);">
+                        View All Passes
+                    </a>
+                </div>
+
+                @if (!recentPasses.Any())
+                {
+                    <div class="text-muted small py-2">
+                        No boarding passes reserved yet. Explore the
+                        <a asp-controller="Events" asp-action="Index" class="fw-semibold" style="color: var(--tk-blue);">Departure Board</a>
+                        to punch your first ticket.
+                    </div>
+                }
+                else
+                {
+                    @foreach (var reg in recentPasses)
+                    {
+                        var ev = reg.Event!;
+                        var line = GetLineInfo(ev.Venue?.Campus?.CampusName);
+                        var isUsed = reg.Ticket?.TicketStatus == TicketStatus.Used;
+                        <div class="tk-stamp-row">
+                            <div class="d-flex align-items-center gap-3 min-w-0">
+                                <span class="tk-line-circle tk-line-circle-sm @line.LineClass">@line.Code</span>
+                                <div class="min-w-0">
+                                    <div class="fw-bold text-truncate" style="font-size: 0.94rem;">@ev.EventName</div>
+                                    <div class="small text-muted text-truncate">
+                                        @(ev.Venue?.VenueName ?? "PUP Venue") &bull; @ev.StartDateTime.ToString("MMM dd").ToUpper()
+                                    </div>
+                                </div>
+                            </div>
+                            <span class="tk-pill @(isUsed ? "tk-pill-success" : "tk-pill-primary")">
+                                @(isUsed ? "STAMPED" : "UPCOMING")
+                            </span>
+                        </div>
+                    }
+                }
+            </section>
+        }
+        else if (Model.Organizer != null)
+        {
+            <section class="tk-card p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 class="tk-section-title" style="font-size: 1.1rem;">Hosted Event Platforms</h2>
+                    <a asp-controller="ControlTower"
+                       asp-action="Index"
+                       class="small fw-semibold text-decoration-none"
+                       style="color: var(--tk-blue);">
+                        Manage All
+                    </a>
+                </div>
+
+                @if (!hostedEvents.Any())
+                {
+                    <div class="text-muted small py-2">
+                        No campus events created yet. Launch your first event from the Control Tower.
+                    </div>
+                }
+                else
+                {
+                    @foreach (var ev in hostedEvents.Take(3))
+                    {
+                        var line = GetLineInfo(ev.Venue?.Campus?.CampusName);
+                        var pillClass = ev.EventStatus == EventStatus.Published ? "tk-pill-success"
+                            : ev.EventStatus == EventStatus.Draft ? "tk-pill-warning"
+                            : "tk-pill-danger";
+                        <div class="tk-stamp-row">
+                            <div class="d-flex align-items-center gap-3 min-w-0">
+                                <span class="tk-line-circle tk-line-circle-sm @line.LineClass">@line.Code</span>
+                                <div class="min-w-0">
+                                    <div class="fw-bold text-truncate" style="font-size: 0.94rem;">@ev.EventName</div>
+                                    <div class="small text-muted text-truncate">
+                                        @(ev.Venue?.VenueName ?? "PUP Venue") &bull; @ev.StartDateTime.ToString("MMM dd").ToUpper()
+                                    </div>
+                                </div>
+                            </div>
+                            <span class="tk-pill @pillClass">
+                                @ev.EventStatus.ToString().ToUpperInvariant()
+                            </span>
+                        </div>
+                    }
+                }
+            </section>
+        }
     </div>
 </div>

@@ -1,4 +1,3 @@
-
 @using Microsoft.AspNetCore.Identity
 @using TixKo.Models
 @using TixKo.Data
@@ -22,10 +21,13 @@
     }
 
     var displayName = profileName ?? User.Identity?.Name ?? "Guest";
+    var shortName = displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? displayName;
+    var avatarInitial = !string.IsNullOrWhiteSpace(shortName) ? shortName[0].ToString().ToUpperInvariant() : "G";
+
     var campuses = await Db.Campuses.AsNoTracking().OrderBy(c => c.CampusId).ToListAsync();
+    var selectedBranch = Context.Request.Query["branch"].ToString();
 
     var isOrganizer = User.IsInRole("Organizer");
-
     var requestedMode = Context.Request.Query["mode"].ToString();
 
     var inStudentHub =
@@ -49,316 +51,329 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] — TixKo PUP Ticketing</title>
 
-    <title>@ViewData["Title"] - TixKo PUP Transit Ticketing</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=Spline+Sans+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
-
-    <style>
-        .tixko-nav { background-color: #111111; }
-
-        .tixko-search-pill {
-            background-color: #1e1e1e;
-            border: 1px solid #333;
-            border-radius: 999px;
-            padding: 3px 6px 3px 14px;
-        }
-
-        .tixko-search-pill input,
-        .tixko-search-pill select {
-            background: transparent;
-            border: none;
-            color: #fff;
-            font-size: 0.875rem;
-            outline: none;
-        }
-
-        .tixko-search-pill select option {
-            background: #1e1e1e;
-            color: #fff;
-        }
-
-        .tixko-user-pill {
-            background-color: #1e1e1e;
-            border: 1px solid #333;
-            border-radius: 999px;
-            padding: 5px 14px;
-            color: #fff;
-            font-size: 0.875rem;
-            white-space: nowrap;
-        }
-
-        .tixko-dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            display: inline-block;
-            margin-right: 6px;
-        }
-
-        .tixko-center-tabs .nav-link {
-            padding: 0.4rem 0.85rem;
-            white-space: nowrap;
-        }
-    </style>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 
-<body class="bg-light d-flex flex-column min-vh-100">
+<body class="tk-body d-flex flex-column min-vh-100">
+    <div class="tk-shell-wrap d-flex flex-column min-vh-100">
 
-    <nav class="navbar navbar-expand-lg navbar-dark tixko-nav py-2 shadow-sm">
-        <div class="container-fluid px-4">
+        <!-- Transit Top Navigation -->
+        <nav class="navbar navbar-expand-lg navbar-dark tk-nav py-0">
+            <div class="container-fluid tk-nav-inner">
 
-            <!-- Brand -->
-            <a class="navbar-brand d-flex align-items-center gap-2 fw-bold"
-               asp-controller="Events"
-               asp-action="Index"
-               asp-route-mode="@(isOrganizer ? "student" : null)">
+                <!-- Brand -->
+                <a class="tk-brand me-3"
+                   asp-controller="Events"
+                   asp-action="Index"
+                   asp-route-mode="@(isOrganizer ? "student" : null)">
+                    <span class="tk-logo-badge">TK</span>
+                    <span>TixKo</span>
+                </a>
 
-                <span class="badge bg-warning text-dark px-2 py-2 fw-bold">TK</span>
-                <span>TixKo</span>
-            </a>
+                <button class="navbar-toggler border-0 shadow-none"
+                        type="button"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#tixkoNav"
+                        aria-controls="tixkoNav"
+                        aria-expanded="false"
+                        aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
 
-            <button class="navbar-toggler"
-                    type="button"
-                    data-bs-toggle="collapse"
-                    data-bs-target="#tixkoNav">
+                <div class="collapse navbar-collapse gap-lg-3" id="tixkoNav">
 
-                <span class="navbar-toggler-icon"></span>
-            </button>
+                    <!-- Search Pill -->
+                    <form asp-controller="Events"
+                          asp-action="Index"
+                          method="get"
+                          class="tk-search-pill my-2 my-lg-0">
 
-            <div class="collapse navbar-collapse" id="tixkoNav">
-
-                <!-- Left: Search Pill -->
-                <form asp-controller="Events"
-                      asp-action="Index"
-                      method="get"
-                      class="d-flex align-items-center tixko-search-pill my-2 my-lg-0"
-                      style="min-width: 340px; max-width: 440px;">
-
-                    @if (isOrganizer && inStudentHub)
-                    {
-                        <input type="hidden" name="mode" value="student" />
-                    }
-
-                    <input type="text"
-                           name="search"
-                           value="@Context.Request.Query["search"]"
-                           class="flex-grow-1"
-                           placeholder="Search campus events..." />
-
-                    <span class="text-secondary mx-2">|</span>
-
-                    <select name="branch" class="me-2">
-                        <option value="All">All Campuses</option>
-                        @foreach (var c in campuses)
+                        @if (isOrganizer && inStudentHub)
                         {
-                            <option value="@c.CampusName">@c.CampusName</option>
+                            <input type="hidden" name="mode" value="student" />
                         }
-                    </select>
 
-                    <button type="submit"
-                            class="btn btn-light btn-sm rounded-circle fw-bold"
-                            title="Search">
-                        &#128269;
-                    </button>
-                </form>
+                        <i data-lucide="search" class="tk-search-icon"></i>
+                        <input type="text"
+                               name="search"
+                               value="@Context.Request.Query["search"]"
+                               placeholder="Search campus events..."
+                               aria-label="Search campus events" />
 
-                <!-- Center: Navigation Tabs -->
-                <ul class="navbar-nav mx-auto align-items-lg-center justify-content-center gap-lg-2 tixko-center-tabs">
+                        <span class="tk-search-divider d-none d-sm-inline-block"></span>
+                        <i data-lucide="map-pin" class="tk-pin-icon d-none d-sm-inline-block"></i>
 
-                    @if (showOrganizerTabs)
-                    {
-                        <li class="nav-item">
-                            <a class="nav-link @(currentController == "ControlTower" && currentAction == "Index" ? "text-warning fw-semibold" : "text-white")"
-                               asp-controller="ControlTower"
-                               asp-action="Index">
-                                Control Tower
-                            </a>
-                        </li>
+                        <select name="branch" class="d-none d-sm-inline-block" aria-label="Select campus branch">
+                            <option value="All" selected="@(string.IsNullOrEmpty(selectedBranch) || selectedBranch == "All")">All PUP Branches</option>
+                            @foreach (var c in campuses)
+                            {
+                                <option value="@c.CampusName" selected="@(selectedBranch == c.CampusName)">PUP @c.CampusName</option>
+                            }
+                        </select>
 
-                        <li class="nav-item">
-                            <a class="nav-link @(currentController == "ControlTower" && currentAction == "CreateEvent" ? "text-warning fw-semibold" : "text-white")"
-                               asp-controller="ControlTower"
-                               asp-action="CreateEvent">
-                                Event Builder
-                            </a>
-                        </li>
+                        <button type="submit" class="tk-search-submit" title="Search events" aria-label="Search">
+                            <i data-lucide="search"></i>
+                        </button>
+                    </form>
 
-                        <li class="nav-item">
-                            <a class="nav-link @(currentController == "Profile" ? "text-warning fw-semibold" : "text-white")"
-                               asp-controller="Profile"
-                               asp-action="Index">
-                                Profile
-                            </a>
-                        </li>
-                    }
-                    else
-                    {
-                        <li class="nav-item">
-                            <a class="nav-link @(currentController == "Events" ? "text-warning fw-semibold" : "text-white")"
-                               asp-controller="Events"
-                               asp-action="Index"
-                               asp-route-mode="@studentModeRoute">
-                                Events
-                            </a>
-                        </li>
-
-                        <li class="nav-item">
-                            <a class="nav-link @(currentController == "Tickets" ? "text-warning fw-semibold" : "text-white")"
-                               asp-controller="Tickets"
-                               asp-action="MyTickets"
-                               asp-route-mode="@studentModeRoute">
-                                My Tickets
-                            </a>
-                        </li>
-
-                        <li class="nav-item">
-                            <a class="nav-link @(currentController == "Profile" ? "text-warning fw-semibold" : "text-white")"
-                               asp-controller="Profile"
-                               asp-action="Index"
-                               asp-route-mode="@studentModeRoute">
-                                Profile
-                            </a>
-                        </li>
-
-                        <li class="nav-item">
-                            <a class="nav-link @(currentController == "Account" ? "text-warning fw-semibold" : "text-white")"
-                               asp-controller="Account"
-                               asp-action="StationGate"
-                               asp-route-mode="@studentModeRoute">
-                                Station Gate
-                            </a>
-                        </li>
-                    }
-
-                </ul>
-
-                <!-- Right: Mode Switch Button + User Pill -->
-                <div class="d-flex align-items-center gap-2 mt-2 mt-lg-0">
-
-                    @if (isOrganizer)
-                    {
-                        if (showOrganizerTabs)
+                    <!-- Navigation Links -->
+                    <ul class="navbar-nav ms-lg-auto align-items-lg-center gap-lg-1">
+                        @if (showOrganizerTabs)
                         {
-                            <a class="btn btn-danger btn-sm fw-semibold px-3"
-                               asp-controller="Events"
-                               asp-action="Index"
-                               asp-route-mode="student">
-                                Student Hub
-                            </a>
+                            <li class="nav-item">
+                                <a class="nav-link tk-nav-link @(currentController == "ControlTower" && currentAction == "Index" ? "active" : "")"
+                                   asp-controller="ControlTower"
+                                   asp-action="Index">
+                                    Control Tower
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link tk-nav-link @(currentController == "ControlTower" && (currentAction == "CreateEvent" || currentAction == "EditEvent") ? "active" : "")"
+                                   asp-controller="ControlTower"
+                                   asp-action="CreateEvent">
+                                    Event Builder
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link tk-nav-link @(currentController == "Profile" ? "active" : "")"
+                                   asp-controller="Profile"
+                                   asp-action="Index">
+                                    Profile
+                                </a>
+                            </li>
                         }
                         else
                         {
-                            <a class="btn btn-danger btn-sm fw-semibold px-3"
-                               asp-controller="ControlTower"
-                               asp-action="Index">
-                                Control Tower
-                            </a>
+                            <li class="nav-item">
+                                <a class="nav-link tk-nav-link @(currentController == "Events" ? "active" : "")"
+                                   asp-controller="Events"
+                                   asp-action="Index"
+                                   asp-route-mode="@studentModeRoute">
+                                    Events
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link tk-nav-link @(currentController == "Tickets" ? "active" : "")"
+                                   asp-controller="Tickets"
+                                   asp-action="MyTickets"
+                                   asp-route-mode="@studentModeRoute">
+                                    My Tickets
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link tk-nav-link @(currentController == "Profile" ? "active" : "")"
+                                   asp-controller="Profile"
+                                   asp-action="Index"
+                                   asp-route-mode="@studentModeRoute">
+                                    Profile
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link tk-nav-link @(currentController == "Account" ? "active" : "")"
+                                   asp-controller="Account"
+                                   asp-action="StationGate"
+                                   asp-route-mode="@studentModeRoute">
+                                    Station Gate
+                                </a>
+                            </li>
                         }
-                    }
+                    </ul>
 
-                    @if (User.Identity?.IsAuthenticated == true)
-                    {
-                        <div class="dropdown">
+                    <!-- Right Actions: Mode Switch + User Pill -->
+                    <div class="d-flex align-items-center gap-2 mt-2 mt-lg-0 pb-2 pb-lg-0">
+                        @if (isOrganizer)
+                        {
+                            if (showOrganizerTabs)
+                            {
+                                <a class="tk-mode-btn"
+                                   asp-controller="Events"
+                                   asp-action="Index"
+                                   asp-route-mode="student">
+                                    Student Hub
+                                </a>
+                            }
+                            else
+                            {
+                                <a class="tk-mode-btn"
+                                   asp-controller="ControlTower"
+                                   asp-action="Index">
+                                    Control Tower
+                                </a>
+                            }
+                        }
 
-                            <a class="tixko-user-pill text-decoration-none dropdown-toggle d-inline-flex align-items-center"
-                               href="#"
-                               role="button"
-                               data-bs-toggle="dropdown">
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            <div class="dropdown">
+                                <a class="tk-user-pill dropdown-toggle"
+                                   href="#"
+                                   role="button"
+                                   data-bs-toggle="dropdown"
+                                   aria-expanded="false">
+                                    @if (isOrganizer)
+                                    {
+                                        <span class="tk-user-avatar organizer">
+                                            <span class="tk-user-dot" style="background-color:#22c55e;"></span>
+                                        </span>
+                                        <span>@displayName</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="tk-user-avatar">@avatarInitial</span>
+                                        <span>@shortName</span>
+                                    }
+                                </a>
 
-                                <span class="tixko-dot @(isOrganizer ? "bg-success" : "bg-primary")"></span>
-                                @displayName
-                            </a>
-
-                            <ul class="dropdown-menu dropdown-menu-end">
-
-                                <li>
-                                    <a class="dropdown-item"
-                                       asp-controller="Profile"
-                                       asp-action="Index"
-                                       asp-route-mode="@studentModeRoute">
-                                        Transit Profile
-                                    </a>
-                                </li>
-
-                                @if (isOrganizer)
-                                {
+                                <ul class="dropdown-menu dropdown-menu-end tk-dropdown-menu mt-2">
                                     <li>
                                         <a class="dropdown-item"
-                                           asp-controller="ControlTower"
-                                           asp-action="Index">
-                                            Control Tower
+                                           asp-controller="Profile"
+                                           asp-action="Index"
+                                           asp-route-mode="@studentModeRoute">
+                                            <i data-lucide="id-card" style="width:16px;height:16px;"></i>
+                                            Transit Profile
                                         </a>
                                     </li>
-                                }
+                                    <li>
+                                        <a class="dropdown-item"
+                                           asp-controller="Tickets"
+                                           asp-action="MyTickets"
+                                           asp-route-mode="@studentModeRoute">
+                                            <i data-lucide="ticket" style="width:16px;height:16px;"></i>
+                                            My Boarding Passes
+                                        </a>
+                                    </li>
+                                    @if (isOrganizer)
+                                    {
+                                        <li>
+                                            <a class="dropdown-item"
+                                               asp-controller="ControlTower"
+                                               asp-action="Index">
+                                                <i data-lucide="radio-tower" style="width:16px;height:16px;"></i>
+                                                Control Tower
+                                            </a>
+                                        </li>
+                                    }
+                                    <li><hr class="dropdown-divider my-1" /></li>
+                                    <li>
+                                        <form asp-controller="Account"
+                                              asp-action="Logout"
+                                              method="post"
+                                              class="px-2 py-1">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="tk-btn tk-btn-soft-danger tk-btn-sm w-100">
+                                                <i data-lucide="log-out" style="width:14px;height:14px;"></i>
+                                                Exit Gate
+                                            </button>
+                                        </form>
+                                    </li>
+                                </ul>
+                            </div>
+                        }
+                        else
+                        {
+                            <a class="tk-user-pill"
+                               asp-controller="Account"
+                               asp-action="StationGate">
+                                <span class="tk-user-avatar" style="background:rgba(255,255,255,0.18);">
+                                    <i data-lucide="user" style="width:14px;height:14px;"></i>
+                                </span>
+                                <span>Sign In</span>
+                            </a>
+                        }
+                    </div>
+                </div>
+            </div>
+        </nav>
 
-                                <li><hr class="dropdown-divider" /></li>
+        <!-- Main Content -->
+        <main class="tk-container py-4 flex-grow-1 w-100">
+            @if (TempData["Success"] != null)
+            {
+                <div class="tk-alert tk-alert-success alert-dismissible fade show" role="alert">
+                    <div class="d-flex align-items-center gap-2">
+                        <i data-lucide="check-circle-2" style="width:18px;height:18px;flex-shrink:0;"></i>
+                        <span>@TempData["Success"]</span>
+                    </div>
+                    <button type="button" class="btn-close btn-sm" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            }
 
-                                <li>
-                                    <form asp-controller="Account"
-                                          asp-action="Logout"
-                                          method="post"
-                                          class="px-3 py-1">
+            @if (TempData["Error"] != null)
+            {
+                <div class="tk-alert tk-alert-danger alert-dismissible fade show" role="alert">
+                    <div class="d-flex align-items-center gap-2">
+                        <i data-lucide="alert-circle" style="width:18px;height:18px;flex-shrink:0;"></i>
+                        <span>@TempData["Error"]</span>
+                    </div>
+                    <button type="button" class="btn-close btn-sm" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            }
 
-                                        @Html.AntiForgeryToken()
+            @RenderBody()
+        </main>
 
-                                        <button type="submit"
-                                                class="btn btn-sm btn-outline-danger w-100">
-                                            Exit Gate
-                                        </button>
-                                    </form>
-                                </li>
+        <!-- Transit Footer -->
+        <footer class="tk-footer">
+            <div class="tk-container d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2">
+                <span>
+                    @(showOrganizerTabs
+                        ? "TixKo \u2022 Station Control Tower"
+                        : "TixKo \u2022 Centralized PUP Event Ticketing")
+                </span>
+                <span class="tk-mono" style="font-size:0.75rem;letter-spacing:0.08em;">
+                    @(showOrganizerTabs ? "ZERO OVERBOOKING GUARANTEE" : "MIND THE CAPACITY")
+                </span>
+            </div>
+        </footer>
+    </div>
 
-                            </ul>
-                        </div>
-                    }
-                    else
-                    {
-                        <a class="tixko-user-pill text-decoration-none d-inline-flex align-items-center"
-                           asp-controller="Account"
-                           asp-action="StationGate">
+    <!-- Shared Turnstile QR Pass Modal -->
+    <div class="modal fade" id="tkQrModal" tabindex="-1" aria-labelledby="tkQrModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" style="max-width: 390px;">
+            <div class="modal-content tk-modal-content p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <span id="tkQrModalLabel" class="tk-kicker">TURNSTILE QR PASS</span>
+                    <button type="button" class="btn-close btn-sm" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
 
-                            <span class="tixko-dot bg-secondary"></span>
-                            Sign In
-                        </a>
-                    }
+                <div class="tk-qr-box my-2" id="tkQrSvgBox"></div>
 
+                <div class="text-center mt-3">
+                    <h5 class="fw-bold mb-1" id="tkQrTitle">PUP Boarding Pass</h5>
+                    <p class="text-muted small mb-3" id="tkQrMeta"></p>
+
+                    <div class="d-inline-flex align-items-center gap-2 mb-3">
+                        <span class="tk-mono fw-bold fs-5" style="color: var(--tk-blue);" id="tkQrCodeText"></span>
+                        <button type="button"
+                                id="tkQrCopyBtn"
+                                class="btn btn-sm btn-light border rounded-3 d-inline-flex align-items-center justify-content-center"
+                                style="width:32px;height:32px;"
+                                title="Copy reference code"
+                                aria-label="Copy reference code">
+                            <i data-lucide="copy" style="width:15px;height:15px;"></i>
+                        </button>
+                    </div>
+
+                    <p class="small text-muted mb-0 px-2">
+                        Hold this code up to the organizer scanner at the venue entrance.
+                    </p>
                 </div>
             </div>
         </div>
-    </nav>
-
-    <main class="container py-4 flex-grow-1">
-
-        @if (TempData["Success"] != null)
-        {
-            <div class="alert alert-success alert-dismissible fade show" role="alert">
-                @TempData["Success"]
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-            </div>
-        }
-
-        @if (TempData["Error"] != null)
-        {
-            <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                @TempData["Error"]
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-            </div>
-        }
-
-        @RenderBody()
-    </main>
-
-    <footer class="bg-dark text-white-50 py-3 mt-auto small">
-        <div class="container d-flex justify-content-between">
-            <span>TixKo — Centralized PUP Event Ticketing System</span>
-            <span>Sta. Mesa • CEA • COC • Hasmin • Taguig • San Juan</span>
-        </div>
-    </footer>
+    </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
 
     @await RenderSectionAsync("Scripts", required: false)
-
 </body>
 </html>

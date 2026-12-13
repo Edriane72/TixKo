@@ -1,64 +1,369 @@
 @model IEnumerable<TixKo.Models.Ticket>
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@using System.Security.Claims
+@using TixKo.Data
+@using TixKo.Models
+@inject ApplicationDbContext Db
+
 @{
     ViewData["Title"] = "My Boarding Passes";
     string activeTab = ViewBag.ActiveTab ?? "Upcoming";
+    var mode = Context.Request.Query["mode"].ToString();
+    var modeRoute = string.IsNullOrEmpty(mode) ? null : mode;
+
+    var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+    var today = DateTime.Today;
+
+    var studentNumber = await Db.Attendees.AsNoTracking()
+        .Where(a => a.UserId == userId)
+        .Select(a => a.StudentNumber)
+        .FirstOrDefaultAsync();
+
+    var allTickets = await Db.Tickets.AsNoTracking()
+        .Include(t => t.Registration).ThenInclude(r => r!.Event).ThenInclude(e => e!.Venue).ThenInclude(v => v!.Campus)
+        .Where(t => t.Registration!.Attendee!.UserId == userId)
+        .OrderBy(t => t.Registration!.Event!.StartDateTime)
+        .ToListAsync();
+
+    var upcomingTickets = allTickets
+        .Where(t => t.TicketStatus != TicketStatus.Cancelled && t.Registration!.Event!.StartDateTime.Date >= today)
+        .ToList();
+    var pastTickets = allTickets
+        .Where(t => t.TicketStatus != TicketStatus.Cancelled && t.Registration!.Event!.StartDateTime.Date < today)
+        .ToList();
+    var cancelledTickets = allTickets
+        .Where(t => t.TicketStatus == TicketStatus.Cancelled)
+        .ToList();
+
+    var attendedCount = allTickets.Count(t => t.TicketStatus == TicketStatus.Used);
+    var nonCancelledCount = allTickets.Count(t => t.TicketStatus != TicketStatus.Cancelled);
+    var showRate = nonCancelledCount > 0 ? Math.Min(100, (int)Math.Round(attendedCount * 100.0 / Math.Max(1, pastTickets.Count + attendedCount))) : 100;
+    if (pastTickets.Count == 0 && attendedCount == 0 && upcomingTickets.Count > 0) showRate = 100;
+
+    var nextTicket = upcomingTickets.FirstOrDefault();
+    var peekTickets = upcomingTickets.Skip(1).Take(2).Reverse().ToList();
+    var displayedTickets = Model.ToList();
 }
 
-<h2 class="fw-bold mb-3">My Boarding Passes</h2>
-
-<ul class="nav nav-tabs mb-4">
-    <li class="nav-item">
-        <a class="nav-link @(activeTab == "Upcoming" ? "active fw-bold" : "")" asp-action="MyTickets" asp-route-tab="Upcoming">Upcoming</a>
-    </li>
-    <li class="nav-item">
-        <a class="nav-link @(activeTab == "Past" ? "active fw-bold" : "")" asp-action="MyTickets" asp-route-tab="Past">Past</a>
-    </li>
-    <li class="nav-item">
-        <a class="nav-link @(activeTab == "Cancelled" ? "active fw-bold" : "")" asp-action="MyTickets" asp-route-tab="Cancelled">Cancelled</a>
-    </li>
-</ul>
-
-@if (!Model.Any())
-{
-    <div class="alert alert-secondary">No boarding passes found under <strong>@activeTab</strong>.</div>
+@functions {
+    private static (string Code, string LineClass) GetLineBadge(string? campusName)
+    {
+        var name = campusName?.Trim() ?? string.Empty;
+        if (name.Contains("Sta. Mesa", StringComparison.OrdinalIgnoreCase)) return ("M", "tk-line-red");
+        if (name.Contains("CEA", StringComparison.OrdinalIgnoreCase)) return ("E", "tk-line-blue");
+        if (name.Contains("Quezon", StringComparison.OrdinalIgnoreCase)) return ("Q", "tk-line-blue");
+        if (name.Contains("Taguig", StringComparison.OrdinalIgnoreCase)) return ("T", "tk-line-yellow");
+        if (name.Contains("San Juan", StringComparison.OrdinalIgnoreCase)) return ("S", "tk-line-green");
+        if (name.Contains("COC", StringComparison.OrdinalIgnoreCase)) return ("C", "tk-line-purple");
+        if (name.Contains("Hasmin", StringComparison.OrdinalIgnoreCase)) return ("H", "tk-line-teal");
+        var code = string.IsNullOrEmpty(name) ? "P" : name[0].ToString().ToUpperInvariant();
+        return (code, "tk-line-ink");
+    }
 }
-else
-{
-    <div class="row g-3">
-        @foreach (var ticket in Model)
-        {
-            var ev = ticket.Registration!.Event!;
-            var scan = ticket.CheckIns.FirstOrDefault(c => c.ScanResult == ScanResult.Success);
 
-            <div class="col-md-6">
-                <div class="card shadow-sm border-start border-4 border-danger">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <span class="badge bg-dark font-monospace fs-6">@ticket.TicketCode</span>
-                            <span class="badge @(ticket.TicketStatus == TicketStatus.Used ? "bg-success" : ticket.TicketStatus == TicketStatus.Cancelled ? "bg-secondary" : "bg-primary")">
-                                @ticket.TicketStatus
-                            </span>
+<!-- Top Header & Tab Bar -->
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-4">
+    <div>
+        <div class="tk-kicker mb-1">
+            TICKET WALLET@(string.IsNullOrWhiteSpace(studentNumber) ? "" : $" \u2022 {studentNumber}")
+        </div>
+        <h1 class="tk-page-title mb-0" style="font-size: clamp(1.7rem, 2.8vw, 2.2rem);">
+            My Boarding Passes
+        </h1>
+    </div>
+
+    <div class="tk-tab-group" role="tablist" aria-label="Ticket filter tabs">
+        <a class="tk-tab-pill @(activeTab == "Upcoming" ? "active" : "")"
+           asp-action="MyTickets"
+           asp-route-tab="Upcoming"
+           asp-route-mode="@modeRoute">
+            Upcoming (@upcomingTickets.Count)
+        </a>
+        <a class="tk-tab-pill @(activeTab == "Past" ? "active" : "")"
+           asp-action="MyTickets"
+           asp-route-tab="Past"
+           asp-route-mode="@modeRoute">
+            Past (@pastTickets.Count)
+        </a>
+        <a class="tk-tab-pill @(activeTab == "Cancelled" ? "active" : "")"
+           asp-action="MyTickets"
+           asp-route-tab="Cancelled"
+           asp-route-mode="@modeRoute">
+            Cancelled (@cancelledTickets.Count)
+        </a>
+    </div>
+</div>
+
+<div class="row g-4 align-items-start">
+    <!-- =================================================================
+         LEFT COLUMN: STACKED APPLE-WALLET PASS DECK + RIDER STATS
+         ================================================================= -->
+    <div class="col-lg-5">
+        <!-- Stacked Pass Deck -->
+        <div class="tk-wallet-deck mb-4">
+            @for (int idx = 0; idx < peekTickets.Count; idx++)
+            {
+                var peekEv = peekTickets[idx].Registration!.Event!;
+                var backClass = peekTickets.Count == 2 && idx == 0 ? "tk-wallet-back-1" : "tk-wallet-back-2";
+                <div class="tk-wallet-back @backClass">
+                    <span class="text-truncate me-2">@peekEv.EventName</span>
+                    <span class="tk-mono flex-shrink-0" style="color: var(--tk-yellow); font-size: 0.75rem;">
+                        @peekEv.StartDateTime.ToString("MMM dd").ToUpper()
+                    </span>
+                </div>
+            }
+
+            <div class="tk-wallet-front">
+                <!-- Notched dashed top curve -->
+                <svg class="tk-wallet-notch-svg" viewBox="0 0 400 28" preserveAspectRatio="none" aria-hidden="true">
+                    <path d="M 0 6 L 145 6 Q 200 26 255 6 L 400 6" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="1.5" stroke-dasharray="5 5" />
+                </svg>
+
+                <div class="d-flex justify-content-between align-items-start mb-4 mt-1">
+                    <div>
+                        <div class="small" style="color: rgba(255,255,255,0.78);">Active Boarding Passes</div>
+                        <div class="fw-bold" style="font-size: 1.95rem; letter-spacing: -0.02em; line-height: 1.15;">
+                            @upcomingTickets.Count @(upcomingTickets.Count == 1 ? "Pass" : "Passes")
                         </div>
-                        <h5 class="fw-bold mb-1">@ev.EventName</h5>
-                        <div class="small text-muted mb-3">
-                            <div><strong>Tier:</strong> @ticket.Registration.OrderItem?.TicketType?.TicketTier</div>
-                            <div><strong>Campus & Venue:</strong> @ev.Venue?.Campus?.CampusName — @ev.Venue?.VenueName</div>
-                            <div><strong>Schedule:</strong> @ev.StartDateTime.ToString("MMM dd, yyyy h:mm tt")</div>
-                            @if (scan != null)
-                            {
-                                <div class="text-success"><strong>Checked In:</strong> @DateTime.SpecifyKind(scan.CheckInTime, DateTimeKind.Utc).ToLocalTime().ToString("MMM dd, yyyy h:mm tt")</div>
-                            }
+                    </div>
+                    <div class="rounded-circle d-inline-flex align-items-center justify-content-center"
+                         style="width:42px;height:42px;background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.25);">
+                        <i data-lucide="wallet" style="width:20px;height:20px;color:#fff;"></i>
+                    </div>
+                </div>
+
+                <div class="pt-3 d-flex justify-content-between align-items-center gap-2"
+                     style="border-top: 1px dashed rgba(255,255,255,0.32);">
+                    @if (nextTicket != null)
+                    {
+                        var nextEv = nextTicket.Registration!.Event!;
+                        <button type="button"
+                                class="tk-btn tk-btn-white tk-btn-sm"
+                                data-tk-qr-code="@nextTicket.TicketCode"
+                                data-tk-qr-title="@nextEv.EventName"
+                                data-tk-qr-meta="@($"{nextEv.Venue?.VenueName} \u2022 {nextEv.StartDateTime:MMM dd, hh:mm tt}")">
+                            Quick QR Scan
+                        </button>
+                        <span class="tk-mono small fw-semibold" style="color: var(--tk-yellow);">
+                            NEXT: @nextEv.StartDateTime.ToString("MMM dd").ToUpper()
+                        </span>
+                    }
+                    else
+                    {
+                        <a asp-controller="Events"
+                           asp-action="Index"
+                           asp-route-mode="@modeRoute"
+                           class="tk-btn tk-btn-white tk-btn-sm">
+                            Browse Events
+                        </a>
+                        <span class="tk-mono small" style="color: rgba(255,255,255,0.75);">
+                            NO ACTIVE PASS
+                        </span>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Rider Stats Folder Card -->
+        <div class="tk-folder">
+            <div class="tk-folder-head">
+                <span class="tk-folder-tab">
+                    <span class="tk-dot tk-dot-red"></span>
+                    RIDER STATS &bull; SY @DateTime.Today.Year
+                </span>
+            </div>
+            <div class="tk-folder-body p-3">
+                <div class="row g-2">
+                    <div class="col-4">
+                        <div class="tk-stat-tile">
+                            <div class="fw-bold fs-4 text-dark">@upcomingTickets.Count</div>
+                            <div class="small text-muted">Upcoming</div>
                         </div>
-                        @if (ticket.TicketStatus == TicketStatus.Valid)
-                        {
-                            <form asp-action="Cancel" asp-route-id="@ticket.TicketId" method="post" onsubmit="return confirm('Cancel boarding pass @ticket.TicketCode and release your seat?');">
-                                @Html.AntiForgeryToken()
-                                <button type="submit" class="btn btn-sm btn-outline-danger">Cancel Pass</button>
-                            </form>
-                        }
+                    </div>
+                    <div class="col-4">
+                        <div class="tk-stat-tile">
+                            <div class="fw-bold fs-4" style="color: var(--tk-success);">@attendedCount</div>
+                            <div class="small text-muted">Attended</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="tk-stat-tile">
+                            <div class="fw-bold fs-4" style="color: var(--tk-blue);">@showRate%</div>
+                            <div class="small text-muted">Show Rate</div>
+                        </div>
                     </div>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- =================================================================
+         RIGHT COLUMN: BOARDING PASS LIST
+         ================================================================= -->
+    <div class="col-lg-7">
+        @if (!displayedTickets.Any())
+        {
+            <div class="tk-card p-5 text-center">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3"
+                     style="width:56px;height:56px;background:var(--tk-blue-container);color:var(--tk-blue);">
+                    <i data-lucide="ticket" style="width:26px;height:26px;"></i>
+                </div>
+                <h5 class="fw-bold mb-1">No @activeTab.ToLowerInvariant() boarding passes</h5>
+                <p class="text-muted small mb-3">
+                    @(activeTab == "Upcoming"
+                        ? "Reserve a seat on the Departure Board to get an instant TXK boarding pass."
+                        : $"You have no boarding passes listed under {activeTab}.")
+                </p>
+                <a asp-controller="Events"
+                   asp-action="Index"
+                   asp-route-mode="@modeRoute"
+                   class="tk-btn tk-btn-primary tk-btn-sm">
+                    Explore Departure Board
+                </a>
+            </div>
+        }
+        else
+        {
+            <div class="d-flex flex-column gap-4">
+                @foreach (var ticket in displayedTickets)
+                {
+                    var ev = ticket.Registration!.Event!;
+                    var tier = ticket.Registration.OrderItem?.TicketType;
+                    var tierName = tier?.TicketTier ?? "General Pass";
+                    var tierPrice = tier?.Price ?? 0m;
+                    var scan = ticket.CheckIns.FirstOrDefault(c => c.ScanResult == ScanResult.Success);
+                    var line = GetLineBadge(ev.Venue?.Campus?.CampusName);
+                    var isCancelled = ticket.TicketStatus == TicketStatus.Cancelled;
+                    var isUsed = ticket.TicketStatus == TicketStatus.Used;
+
+                    <article class="tk-card tk-card-hover overflow-hidden">
+                        <!-- Top Pass Header -->
+                        <div class="tk-pass-header @(isCancelled ? "cancelled" : "")">
+                            <div class="d-flex align-items-center gap-2 min-w-0">
+                                <span class="tk-line-circle tk-line-circle-sm @line.LineClass">@line.Code</span>
+                                <span class="tk-mono small fw-semibold text-truncate">
+                                    @ticket.TicketCode &bull; PLATFORM @ev.EventId.ToString("D2")
+                                </span>
+                            </div>
+
+                            @if (isUsed)
+                            {
+                                <span class="tk-pill tk-pill-primary">STAMPED</span>
+                            }
+                            else if (isCancelled)
+                            {
+                                <span class="tk-pill tk-pill-danger">CANCELLED</span>
+                            }
+                            else
+                            {
+                                <span class="tk-pill tk-pill-success">CONFIRMED</span>
+                            }
+                        </div>
+
+                        <!-- Middle Pass Body -->
+                        <div class="p-4">
+                            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                                <div>
+                                    <h3 class="fw-bold mb-1" style="font-size: 1.2rem; letter-spacing: -0.015em;">
+                                        @ev.EventName
+                                    </h3>
+                                    <div class="small text-muted">
+                                        @(ev.Venue?.VenueName ?? "PUP Venue") &bull; @ev.StartDateTime.ToString("MMM dd, hh:mm tt")
+                                    </div>
+                                </div>
+
+                                <span class="tk-pill @(tierPrice == 0 ? "tk-pill-primary" : "tk-pill-warning")">
+                                    @tierName
+                                </span>
+                            </div>
+
+                            <div class="row g-3 pt-1">
+                                <div class="col-4">
+                                    <div class="tk-kicker-muted" style="font-size:0.66rem;">BRANCH</div>
+                                    <div class="fw-semibold small mt-1">@(ev.Venue?.Campus?.CampusName ?? "Sta. Mesa")</div>
+                                </div>
+                                <div class="col-4">
+                                    <div class="tk-kicker-muted" style="font-size:0.66rem;">BOARDING</div>
+                                    <div class="tk-mono fw-semibold small mt-1">@ev.StartDateTime.ToString("hh:mm tt")</div>
+                                </div>
+                                <div class="col-4">
+                                    <div class="tk-kicker-muted" style="font-size:0.66rem;">@(tierPrice == 0 ? "ADMISSION" : "TIER FEE")</div>
+                                    <div class="fw-semibold small mt-1" style="color: @(tierPrice == 0 ? "var(--tk-success)" : "var(--tk-ink)");">
+                                        @(tierPrice == 0 ? "Free Pass" : $"\u20b1{tierPrice:N0} Paid")
+                                    </div>
+                                </div>
+                            </div>
+
+                            @if (scan != null)
+                            {
+                                <div class="mt-3 pt-2 border-top d-flex align-items-center gap-2 small" style="color: var(--tk-success); border-color: rgba(199,205,216,0.55) !important;">
+                                    <i data-lucide="check-circle-2" style="width:15px;height:15px;"></i>
+                                    <span>
+                                        Checked in on @DateTime.SpecifyKind(scan.CheckInTime, DateTimeKind.Utc).ToLocalTime().ToString("MMM dd, yyyy h:mm tt")
+                                    </span>
+                                </div>
+                            }
+                        </div>
+
+                        <!-- Perforated Divider -->
+                        <div class="tk-perf-h"></div>
+
+                        <!-- Bottom Actions & Barcode -->
+                        <div class="px-4 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2"
+                             style="background: rgba(245, 247, 250, 0.55);">
+                            <div class="tk-barcode" aria-hidden="true">
+                                <span style="width:3px;"></span><span style="width:1px;"></span>
+                                <span style="width:2px;"></span><span style="width:4px;"></span>
+                                <span style="width:1px;"></span><span style="width:3px;"></span>
+                                <span style="width:2px;"></span><span style="width:1px;"></span>
+                                <span style="width:3px;"></span><span style="width:2px;"></span>
+                                <span style="width:1px;"></span><span style="width:3px;"></span>
+                            </div>
+
+                            <div class="d-flex align-items-center gap-2">
+                                @if (ticket.TicketStatus == TicketStatus.Valid)
+                                {
+                                    <form asp-action="Cancel"
+                                          asp-route-id="@ticket.TicketId"
+                                          method="post"
+                                          class="d-inline"
+                                          onsubmit="return confirm('Cancel boarding pass @ticket.TicketCode and release your seat?');">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="tk-btn tk-btn-soft-danger tk-btn-sm">
+                                            Cancel
+                                        </button>
+                                    </form>
+
+                                    <button type="button"
+                                            class="tk-btn tk-btn-yellow tk-btn-sm"
+                                            data-tk-qr-code="@ticket.TicketCode"
+                                            data-tk-qr-title="@ev.EventName"
+                                            data-tk-qr-meta="@($"{ev.Venue?.VenueName} \u2022 {ev.StartDateTime:MMM dd, hh:mm tt}")">
+                                        <i data-lucide="qr-code" style="width:15px;height:15px;"></i>
+                                        Show QR
+                                    </button>
+                                }
+                                else if (isUsed)
+                                {
+                                    <button type="button"
+                                            class="tk-btn tk-btn-white tk-btn-sm"
+                                            data-tk-qr-code="@ticket.TicketCode"
+                                            data-tk-qr-title="@ev.EventName"
+                                            data-tk-qr-meta="@($"{ev.Venue?.VenueName} \u2022 {ev.StartDateTime:MMM dd, hh:mm tt}")">
+                                        <i data-lucide="qr-code" style="width:15px;height:15px;"></i>
+                                        View QR
+                                    </button>
+                                }
+                                else
+                                {
+                                    <span class="small text-muted">Seat released back to venue pool</span>
+                                }
+                            </div>
+                        </div>
+                    </article>
+                }
+            </div>
         }
     </div>
-}
+</div>
