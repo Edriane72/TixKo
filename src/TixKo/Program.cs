@@ -37,6 +37,7 @@ builder.Services.ConfigureApplicationCookie(options =>
     };
 });
 
+builder.Services.AddScoped<IBookingService, BookingService>();
 builder.Services.AddControllersWithViews();
 
 var app = builder.Build();
