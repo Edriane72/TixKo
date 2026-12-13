@@ -8,7 +8,7 @@
     @if (SignInManager.IsSignedIn(User))
     {
         var currentUser = await UserManager.GetUserAsync(User);
-        var displayName = currentUser?.FullName ?? User.Identity?.Name ?? "Account";
+        var displayName = currentUser?.Email ?? User.Identity?.Name ?? "Account";
         var roleLabel = User.IsInRole(RoleSeeder.OrganizerRole) ? RoleSeeder.OrganizerRole : RoleSeeder.StudentRole;
 
         <li class="nav-item me-2">
